@@ -79,3 +79,6 @@ kbd { background: #1c2230; border: 1px solid var(--line); border-bottom-width: 2
 
 .tgl.on { background: #5dffa0; color: #04170d; border-color: #5dffa0; font-weight: 600; }
 .trk label { font-size: 11px; }
+
+.lightctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lightctl[hidden] { display: none; }

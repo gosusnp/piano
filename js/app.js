@@ -15,8 +15,13 @@
     act: new Array(128).fill(null), curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
-    held: new Set(), hit: new Set(), expect: new Set(), pedal: false, sustained: new Set(),
+    held: new Set(), hit: new Set(), expect: new Set(), expectNotes: new Set(), pedal: false, sustained: new Set(),
+    // key lights (MIDI out) + small-keyboard handling
+    lights: false, anyOct: false, kbLow: 48, kbCount: 24, calibrating: false,
   };
+  try { Object.assign(S, JSON.parse(localStorage.getItem('piano.kb') || '{}')); } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct })); } catch (e) {} };
+  const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
   if ('status' in synth) {
@@ -121,16 +126,17 @@
   }
   function syncStep() {
     S.stepIdx = lb(S.steps, S.t - 1e-6, (x) => x.time);
-    S.waiting = false; S.hit.clear(); S.expect = new Set();
+    S.waiting = false; S.hit.clear(); S.expect = new Set(); S.expectNotes = new Set();
   }
   function startWait(st) {
-    S.waiting = true; S.hit.clear(); S.expect = new Set(st.notes.map((n) => n.midi));
+    S.waiting = true; S.hit.clear();
+    S.expect = new Set(st.notes.map((n) => pk(n.midi))); S.expectNotes = new Set(st.notes.map((n) => n.midi));
   }
   function checkWait() {
     if (!S.waiting) return;
     const st = S.steps[S.stepIdx];
-    if (st && !st.notes.every((n) => S.hit.has(n.midi))) return;
-    S.waiting = false; S.expect = new Set(); S.stepIdx++; S.done++;
+    if (st && !st.notes.every((n) => S.hit.has(pk(n.midi)))) return;
+    S.waiting = false; S.expect = new Set(); S.expectNotes = new Set(); S.stepIdx++; S.done++;
     S.lastPerf = performance.now();
   }
   function setWait(on) {
@@ -143,7 +149,7 @@
   function noteOn(m, vel) {
     S.held.add(m); S.sustained.delete(m);
     if (S.sound) { synth.ensure(); synth.live(m, vel, true); }
-    if (S.waiting) { if (S.expect.has(m)) S.hit.add(m); else S.wrong++; checkWait(); }
+    if (S.waiting) { const k = pk(m); if (S.expect.has(k)) S.hit.add(k); else S.wrong++; checkWait(); }
   }
   function noteOff(m) {
     S.held.delete(m);
@@ -154,7 +160,7 @@
     if (!down) { for (const m of S.sustained) if (!S.held.has(m)) synth.live(m, 0, false); S.sustained.clear(); }
   }
 
-  let midiAccess = null, midiReady = false;
+  let midiAccess = null, midiReady = false, midiOut = null;
   async function connectMidi() {
     if (!navigator.requestMIDIAccess) { $('midistat').textContent = 'Web MIDI unsupported — use Chrome or Edge'; return; }
     try { midiAccess = await navigator.requestMIDIAccess(); } catch (e) { $('midistat').textContent = 'MIDI access denied'; return; }
@@ -171,14 +177,69 @@
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
     sel.hidden = !n; midiReady = n > 0;
     $('midistat').textContent = n ? 'MIDI connected' : 'No MIDI input found';
+
+    // outputs → key lights (LUMI / ROLI lights up the key for every note-on it receives)
+    const out = $('midiout'), prevOut = out.value; const outs = [...midiAccess.outputs.values()].filter((o) => o.state !== 'disconnected');
+    out.innerHTML = '<option value="">No light output</option>';
+    for (const o of outs) out.append(Object.assign(document.createElement('option'), { value: o.id, textContent: o.name }));
+    $('lightctl').hidden = !outs.length;
+    let pick = outs.find((o) => o.id === prevOut) || outs.find((o) => /lumi|roli/i.test(o.name));
+    if (pick && !prevOut && /lumi|roli/i.test(pick.name)) { S.lights = true; S.anyOct = true; S.kbCount = 24; saveKb(); toast('LUMI detected — key lights on. Press “Calibrate” once to set its lowest key.'); }
+    out.value = pick ? pick.id : ''; setOut(pick ? pick.id : '');
+    $('anyoct').checked = S.anyOct; $('kbcount').value = String(S.kbCount); $('lights').classList.toggle('on', S.lights);
   }
   function onMidi(e) {
     const sel = $('midiin').value;
     if (sel !== 'all' && e.target.id !== sel) return;
     const [st, d1, d2] = e.data, k = st & 0xf0;
-    if (k === 0x90 && d2 > 0) noteOn(d1, d2 / 127);
-    else if (k === 0x80 || k === 0x90) noteOff(d1);
+    const isOn = k === 0x90 && d2 > 0, isOff = k === 0x80 || k === 0x90;
+    if (isOn || isOff) {
+      if (performance.now() - (echo.get(d1) || -1e9) < 60) return;           // our own light messages looping back
+      if (isOn && S.calibrating) { S.calibrating = false; S.kbLow = d1; saveKb(); toast('Lowest key set to MIDI note ' + d1); return; }
+      if (isOff && lit.has(d1)) { sendLight(d1, false); sendLight(d1, true); } // releasing a key extinguishes it: relight
+    }
+    if (isOn) noteOn(d1, d2 / 127);
+    else if (isOff) noteOff(d1);
     else if (k === 0xb0 && d1 === 64) pedal(d2 >= 64);
+  }
+
+  // ───────────────────────── key lights (MIDI out) ─────────────────────────
+  const lit = new Set(), echo = new Map(); let lastClean = 0;
+  const devWindow = () => Array.from({ length: S.kbCount }, (_, i) => S.kbLow + i).filter((p) => p >= 0 && p <= 127);
+  const fold = (p) => { let q = p; while (q < S.kbLow) q += 12; while (q > S.kbLow + S.kbCount - 1) q -= 12; return q; };
+  function setOut(id) {
+    lightsOff(); midiOut = id && midiAccess ? midiAccess.outputs.get(id) || null : null;
+  }
+  function sendLight(p, on) {
+    if (!midiOut) return;
+    echo.set(p, performance.now());
+    midiOut.send(on ? [0x90, p, 100] : [0x80, p, 0]);
+  }
+  function lightsOff() {
+    if (midiOut) for (const p of new Set([...lit, ...devWindow()])) sendLight(p, false);
+    lit.clear();
+  }
+  function wantedLights() {
+    const want = new Set();
+    if (S.testUntil > performance.now()) { [0, 4, 7, 12].forEach((i) => want.add(S.kbLow + i)); return want; }   // "Test" button
+    const s = S.song; if (!S.lights || !midiOut || !s) return want;
+    if (S.waiting) { const st = S.steps[S.stepIdx]; if (st) for (const n of st.notes) if (!S.hit.has(pk(n.midi))) want.add(fold(n.midi)); return want; }
+    const t = S.t, ahead = 0.2 * S.speed;
+    for (let i = lb(s.notes, t - s.maxDur, (n) => n.time); i < s.notes.length; i++) {
+      const n = s.notes[i]; if (n.time > t + ahead) break;
+      if (n.end > t && S.show[n.track]) want.add(fold(n.midi));
+    }
+    return want;
+  }
+  function updateLights() {
+    if (!midiOut) return;
+    const want = wantedLights(), now = performance.now();
+    const clean = now - lastClean > 1500 || (!want.size && lit.size);        // periodic sweep clears any stuck light
+    if (clean) lastClean = now;
+    for (const p of lit) if (!want.has(p)) sendLight(p, false);
+    for (const p of want) if (!lit.has(p)) sendLight(p, true);
+    if (clean) for (const p of devWindow()) if (!want.has(p)) sendLight(p, false);
+    lit.clear(); want.forEach((p) => lit.add(p));
   }
 
   // on-screen keyboard (mouse / touch)
@@ -329,7 +390,8 @@
   }
 
   function keyColor(m) {
-    if (S.held.has(m)) return S.waiting && !S.expect.has(m) ? '#ff5d6c' : '#5dffa0';   // green = good, red = wrong note
+    if (S.waiting && S.expectNotes.has(m) && S.hit.has(pk(m))) return '#5dffa0';          // expected key, played (any octave)
+    if (S.held.has(m)) return S.waiting && !S.expect.has(pk(m)) ? '#ff5d6c' : '#5dffa0'; // green = good, red = wrong note
     return S.act[m];
   }
 
@@ -381,7 +443,7 @@
     }
 
     // hint: keys the player still has to press
-    if (S.waiting) { const st = S.steps[S.stepIdx]; if (st) for (const n of st.notes) if (!S.hit.has(n.midi) && !S.act[n.midi]) S.act[n.midi] = COLORS[n.track % COLORS.length]; }
+    if (S.waiting) { const st = S.steps[S.stepIdx]; if (st) for (const n of st.notes) if (!S.hit.has(pk(n.midi)) && !S.act[n.midi]) S.act[n.midi] = COLORS[n.track % COLORS.length]; }
 
     // hit line
     c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0, ph - 1, W, 2);
@@ -401,7 +463,7 @@
     }
     if (S.waiting) {                                          // pulsing outline on keys still to be played
       c.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * Math.sin(performance.now() / 160)) + ')'; c.lineWidth = 3;
-      for (const m of S.expect) { const k = G.keys[m]; if (k && !S.hit.has(m)) c.strokeRect(k.x + 1.5, ph + 1.5, k.w - 3, (k.black ? bh : G.kbH) - 3); }
+      for (const m of S.expectNotes) { const k = G.keys[m]; if (k && !S.hit.has(pk(m))) c.strokeRect(k.x + 1.5, ph + 1.5, k.w - 3, (k.black ? bh : G.kbH) - 3); }
     }
   }
 
@@ -472,7 +534,7 @@
     if (w !== lastWait) { $('waitstat').textContent = w; lastWait = w; }
   }
 
-  function frame() { update(); draw(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
+  function frame() { update(); updateLights(); draw(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
 
   $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
   $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
@@ -489,6 +551,13 @@
   $('snd').onclick = toggleSound;
   $('wait').onclick = () => setWait(!S.wait);
   $('midibtn').onclick = connectMidi;
+  $('lights').onclick = () => { S.lights = !S.lights; $('lights').classList.toggle('on', S.lights); if (!S.lights) lightsOff(); };
+  $('midiout').onchange = (e) => setOut(e.target.value);
+  $('ltest').onclick = () => { if (!midiOut) return toast('Pick a light output first.'); S.testUntil = performance.now() + 2000; };
+  $('calib').onclick = () => { S.calibrating = true; toast('Press the lowest key on your keyboard…'); };
+  $('kbcount').onchange = (e) => { lightsOff(); S.kbCount = +e.target.value; saveKb(); };
+  $('anyoct').onchange = (e) => { S.anyOct = e.target.checked; saveKb(); if (S.song) { syncStep(); } };
+  window.addEventListener('pagehide', lightsOff);
 
   // buttons shouldn't keep focus (otherwise Space would re-click them)
   document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });
@@ -527,6 +596,6 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { S, update, noteOn, noteOff, seek, play, pause, setWait };   // debug/test hook
+  window.__piano = { S, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
   layout(); frame();
 })();
