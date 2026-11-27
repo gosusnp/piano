@@ -15,6 +15,11 @@
     act: new Array(128).fill(null), curMeasure: -1, curBeat: -1,
   };
   const synth = new Synth();
+  const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
+  if ('status' in synth) {
+    const showStat = (st) => { $('audiostat').textContent = STAT[st] || ''; };
+    synth.onstatus = showStat; showStat(synth.status);
+  }
   const G = { W: 0, H: 0, dpr: 1, kbH: 120, lo: 21, hi: 108, keys: [] };
 
   const view = $('view'), canvas = $('piano'), c = canvas.getContext('2d');

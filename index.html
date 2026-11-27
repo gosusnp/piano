@@ -20,6 +20,7 @@
     <label>Fall time <input id="zoom" type="range" min="1.5" max="8" step="0.25" value="3.5"></label>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
     <button id="snd" class="btn toggle on" title="Toggle sound (M)">Sound</button>
+    <span id="audiostat" class="audiostat"></span>
   </header>
 
   <main>
@@ -64,8 +65,10 @@
     <kbd>Home</kbd><kbd>End</kbd> start/end · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>M</kbd> sound
   </footer>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script src="js/midi.js"></script>
   <script src="js/demo.js"></script>
+  <script src="js/synth-basic.js"></script>
   <script src="js/synth.js"></script>
   <script src="js/app.js"></script>
 </body>

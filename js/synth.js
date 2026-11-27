@@ -1,77 +1,73 @@
-/* Small Web Audio piano-ish synth. All timing is given by the caller (derived from the single song clock);
- * stopAll() fades every voice, so seeks/pauses/speed changes can never leave stuck notes. */
+/* Tone.js-backed voice engine (sampled Salamander grand piano via Tone.Sampler).
+ * Tone is used ONLY to make sound: no Tone.Transport — the app's single clock schedules every note.
+ * Interface matches BasicSynth: ensure / now / play / stopAll / setVolume / ctx. Falls back to BasicSynth if Tone is missing. */
 (function (root) {
   'use strict';
-  const MAX_VOICES = 96;
+  if (typeof root.Tone === 'undefined') { root.Synth = root.BasicSynth; return; }
 
-  class Synth {
-    constructor() { this.ctx = null; this.voices = new Set(); this.volume = 0.8; }
+  const BASE = 'https://tonejs.github.io/audio/salamander/';
+  const URLS = { A0: 'A0.mp3', C8: 'C8.mp3' };
+  for (let o = 1; o <= 7; o++) for (const n of ['C', 'D#', 'F#', 'A']) URLS[n + o] = n.replace('#', 's') + o + '.mp3';
 
-    ensure() {
-      if (!this.ctx) {
-        const AC = root.AudioContext || root.webkitAudioContext;
-        if (!AC) return null;
-        const ctx = (this.ctx = new AC({ latencyHint: 'interactive' }));
-        this.master = ctx.createGain();
-        this.master.gain.value = this.volume;
-        const comp = ctx.createDynamicsCompressor();
-        this.master.connect(comp); comp.connect(ctx.destination);
+  class ToneSynth {
+    constructor() {
+      this.ctx = null; this.volume = 0.8; this.loaded = false; this.status = 'loading'; this.onstatus = null;
+      this.cur = null; this.dirty = false;
+      this.master = new Tone.Gain(this.volume).toDestination();
+      this.reverb = new Tone.Reverb({ decay: 2.2, wet: 0.14 }).connect(this.master);
+      this.buffers = new Tone.ToneAudioBuffers({
+        urls: URLS, baseUrl: BASE,
+        onload: () => this._set('ready'),
+        onerror: () => this._set('error'),
+      });
+    }
+
+    _set(s) { this.loaded = s === 'ready'; this.status = s; if (this.onstatus) this.onstatus(s); }
+
+    ensure() { Tone.start(); return (this.ctx = Tone.getContext().rawContext); }
+    get now() { return Tone.now(); }
+    setVolume(v) { this.volume = v; this.master.gain.rampTo(v, 0.03); }
+
+    _voice() {
+      // switch from the fallback synth to the piano as soon as samples are ready
+      if (!this.cur || (this.cur.kind === 'synth' && this.loaded)) {
+        const old = this.cur;
+        const g = new Tone.Gain(1).connect(this.reverb);
+        let v, kind;
+        if (this.loaded) {
+          const urls = {}; for (const k of Object.keys(URLS)) urls[k] = this.buffers.get(k);
+          v = new Tone.Sampler({ urls, release: 0.8 }).connect(g); kind = 'sampler';
+        } else {
+          v = new Tone.PolySynth(Tone.Synth, { maxPolyphony: 48, oscillator: { type: 'triangle' },
+            envelope: { attack: 0.005, decay: 0.8, sustain: 0.15, release: 0.4 } }).connect(g);
+          v.volume.value = -8; kind = 'synth';
+        }
+        this.cur = { v, g, kind };
+        if (old) this._retire(old);
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
-      return this.ctx;
+      return this.cur.v;
     }
 
-    get now() { return this.ctx ? this.ctx.currentTime : 0; }
-
-    setVolume(v) {
-      this.volume = v;
-      if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
-    }
-
-    /** when: AudioContext time; dur: seconds of audio time. */
+    /** when: Tone/AudioContext time (use .now + delay); dur: seconds of audio time. */
     play(midi, vel, when, dur) {
-      const ctx = this.ctx; if (!ctx) return;
-      if (this.voices.size >= MAX_VOICES) this.voices.values().next().value.kill();
-
-      const f = 440 * Math.pow(2, (midi - 69) / 12);
-      const pos = (midi - 21) / 87;
-      const t0 = Math.max(when, ctx.currentTime);
-      const t1 = t0 + Math.max(0.06, dur);
-      const peak = 0.3 * (0.2 + 0.8 * vel * vel) * (1 - 0.4 * pos);
-      const tau = 1.8 - 1.3 * pos;
-
-      const g = ctx.createGain(); g.gain.value = 0;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
-      lp.frequency.value = Math.min(14000, f * (3 + 9 * vel)); lp.Q.value = 0.4;
-      const o1 = ctx.createOscillator(); o1.type = 'triangle'; o1.frequency.value = f;
-      const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2;
-      const g2 = ctx.createGain(); g2.gain.value = 0.35;
-      const o3 = ctx.createOscillator(); o3.type = 'sawtooth'; o3.frequency.value = f; o3.detune.value = 4;
-      const g3 = ctx.createGain(); g3.gain.value = 0.12;
-      o1.connect(lp); o2.connect(g2); g2.connect(lp); o3.connect(g3); g3.connect(lp);
-      lp.connect(g); g.connect(this.master);
-
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(peak, t0 + 0.006);
-      g.gain.setTargetAtTime(peak * 0.22, t0 + 0.006, tau);
-      g.gain.setTargetAtTime(0, t1, 0.07);                     // release
-      const oscs = [o1, o2, o3];
-      oscs.forEach((o) => { o.start(t0); o.stop(t1 + 0.7); });
-
-      const voice = {
-        kill: () => {
-          const n = ctx.currentTime;
-          g.gain.cancelScheduledValues(n);
-          g.gain.setTargetAtTime(0, n, 0.012);
-          oscs.forEach((o) => { try { o.stop(n + 0.08); } catch (e) { /* already stopped */ } });
-        },
-      };
-      o1.onended = () => { this.voices.delete(voice); try { g.disconnect(); lp.disconnect(); } catch (e) {} };
-      this.voices.add(voice);
+      const v = this._voice(); this.dirty = true;
+      v.triggerAttackRelease(440 * Math.pow(2, (midi - 69) / 12), Math.max(0.05, dur), when, Math.max(0.05, vel));
     }
 
-    stopAll() { for (const v of [...this.voices]) v.kill(); }
+    _retire(o) {
+      try { o.v.releaseAll(Tone.now()); } catch (e) { /* nothing playing */ }
+      o.g.gain.rampTo(0, 0.04);                 // also silences notes scheduled but not yet started
+      setTimeout(() => { try { o.v.dispose(); o.g.dispose(); } catch (e) {} }, 1500);
+    }
+
+    /** Drops the current voice bank (fading it out) — the next play() builds a fresh one, so nothing stays scheduled. */
+    stopAll() {
+      if (!this.dirty) return;
+      this.dirty = false;
+      const old = this.cur; this.cur = null;
+      if (old) this._retire(old);
+    }
   }
 
-  root.Synth = Synth;
+  root.Synth = ToneSynth;
 })(window);
