@@ -21,6 +21,9 @@
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
     <button id="snd" class="btn toggle on" title="Toggle sound (M)">Sound</button>
     <span id="audiostat" class="audiostat"></span>
+    <button id="midibtn" class="btn" title="Connect a MIDI keyboard (Chrome/Edge)">🎹 Connect MIDI</button>
+    <select id="midiin" hidden></select>
+    <span id="midistat" class="audiostat"></span>
   </header>
 
   <main>
@@ -37,6 +40,9 @@
         <button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
         <button id="nextB" title="Forward one beat (→)">Beat ▶</button>
         <button id="nextM" title="Next measure (Shift+→, PageDown)">Measure ⏭</button>
+        <span class="sep"></span>
+        <button id="wait" class="tgl" title="Wait for me (W): the clock only advances as you play the notes">Wait for me</button>
+        <output id="waitstat" class="audiostat"></output>
         <span class="sep"></span>
         <button id="slower" title="Slower (↓ or -)">−</button>
         <input id="speed" type="range" min="0.25" max="2" step="0.05" value="1" title="Playback speed">
@@ -62,7 +68,7 @@
 
   <footer>
     <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> beat · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd> measure ·
-    <kbd>Home</kbd><kbd>End</kbd> start/end · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>M</kbd> sound
+    <kbd>Home</kbd><kbd>End</kbd> start/end · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>M</kbd> sound · <kbd>W</kbd> wait mode
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>

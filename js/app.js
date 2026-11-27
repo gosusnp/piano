@@ -13,6 +13,9 @@
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
     sound: true, look: 3.5, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), curMeasure: -1, curBeat: -1,
+    // wait mode + live input
+    wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
+    held: new Set(), hit: new Set(), expect: new Set(), pedal: false, sustained: new Set(),
   };
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -27,7 +30,7 @@
   let tlBg = null;
 
   // ───────────────────────── transport / clock ─────────────────────────
-  function sndOn(n) { return S.sound && S.snd[n.track]; }
+  function sndOn(n) { return S.sound && S.snd[n.track] && !(S.wait && S.gate[n.track]); } // in wait mode the player supplies gated tracks
 
   /** Re-anchor audio to S.t: silence everything, rewind the schedule cursor, re-trigger notes held across t. */
   function resync() {
@@ -44,6 +47,7 @@
   function seek(t) {
     const s = S.song; if (!s) return;
     S.t = Math.min(Math.max(0, t), s.duration);
+    syncStep();
     resync();
     if (S.playing) S.lastPerf = performance.now();
   }
@@ -84,19 +88,116 @@
   function update() {
     const s = S.song; if (!s || !S.playing) return;
     const now = performance.now();
-    S.t += ((now - S.lastPerf) / 1000) * S.speed;
+    const dt = (now - S.lastPerf) / 1000;
     S.lastPerf = now;
+    if (S.waiting) return;                                   // clock frozen until the player hits the notes
+    let nt = S.t + dt * S.speed;
+    const st = S.wait ? S.steps[S.stepIdx] : null;
+    if (st && nt >= st.time) { S.t = st.time; startWait(st); return; }
+    S.t = nt;
     if (S.t >= s.duration) { S.t = s.duration; pause(); return; }
     if (!synth.ctx || !S.sound) { while (S.cursor < s.notes.length && s.notes[S.cursor].time < S.t) S.cursor++; return; }
-    const horizon = S.t + 0.3 * S.speed;
+    let horizon = S.t + 0.3 * S.speed;
+    if (st) horizon = Math.min(horizon, st.time);            // never schedule audio past a gate
     while (S.cursor < s.notes.length) {
       const n = s.notes[S.cursor];
       if (n.time >= horizon) break;
       S.cursor++;
-      if (n.time < S.t - 0.1 || !S.snd[n.track]) continue;       // stale (tab stalled) or muted
+      if (n.time < S.t - 0.1 || !sndOn(n)) continue;         // stale (tab stalled) or muted
       synth.play(n.midi, n.vel, synth.now + Math.max(0, (n.time - S.t) / S.speed), Math.max(0.05, (n.end - n.time) / S.speed));
     }
   }
+
+  // ───────────────────────── wait mode ─────────────────────────
+  /** Steps = groups of gated-track notes starting within 40ms of each other. */
+  function buildSteps() {
+    const s = S.song; S.steps = []; if (!s) return;
+    let g = null;
+    for (const n of s.notes) {
+      if (!S.gate[n.track]) continue;
+      if (!g || n.time - g.time > 0.04) { g = { time: n.time, notes: [] }; S.steps.push(g); }
+      if (!g.notes.some((x) => x.midi === n.midi)) g.notes.push({ midi: n.midi, track: n.track });
+    }
+  }
+  function syncStep() {
+    S.stepIdx = lb(S.steps, S.t - 1e-6, (x) => x.time);
+    S.waiting = false; S.hit.clear(); S.expect = new Set();
+  }
+  function startWait(st) {
+    S.waiting = true; S.hit.clear(); S.expect = new Set(st.notes.map((n) => n.midi));
+  }
+  function checkWait() {
+    if (!S.waiting) return;
+    const st = S.steps[S.stepIdx];
+    if (st && !st.notes.every((n) => S.hit.has(n.midi))) return;
+    S.waiting = false; S.expect = new Set(); S.stepIdx++; S.done++;
+    S.lastPerf = performance.now();
+  }
+  function setWait(on) {
+    S.wait = on; $('wait').classList.toggle('on', on); S.done = 0; S.wrong = 0;
+    if (S.song) { syncStep(); resync(); }
+    if (on && !midiReady) toast('Wait mode: connect a MIDI controller (🎹) or click the on-screen keys.');
+  }
+
+  // ───────────────────────── live input (MIDI controller / mouse) ─────────────────────────
+  function noteOn(m, vel) {
+    S.held.add(m); S.sustained.delete(m);
+    if (S.sound) { synth.ensure(); synth.live(m, vel, true); }
+    if (S.waiting) { if (S.expect.has(m)) S.hit.add(m); else S.wrong++; checkWait(); }
+  }
+  function noteOff(m) {
+    S.held.delete(m);
+    if (S.pedal) S.sustained.add(m); else synth.live(m, 0, false);
+  }
+  function pedal(down) {
+    S.pedal = down;
+    if (!down) { for (const m of S.sustained) if (!S.held.has(m)) synth.live(m, 0, false); S.sustained.clear(); }
+  }
+
+  let midiAccess = null, midiReady = false;
+  async function connectMidi() {
+    if (!navigator.requestMIDIAccess) { $('midistat').textContent = 'Web MIDI unsupported — use Chrome or Edge'; return; }
+    try { midiAccess = await navigator.requestMIDIAccess(); } catch (e) { $('midistat').textContent = 'MIDI access denied'; return; }
+    midiAccess.onstatechange = refreshMidi; refreshMidi();
+  }
+  function refreshMidi() {
+    const sel = $('midiin'), prev = sel.value; let n = 0;
+    sel.innerHTML = '<option value="all">All inputs</option>';
+    for (const inp of midiAccess.inputs.values()) {
+      if (inp.state === 'disconnected') continue;
+      n++; inp.onmidimessage = onMidi;
+      sel.append(Object.assign(document.createElement('option'), { value: inp.id, textContent: inp.name }));
+    }
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    sel.hidden = !n; midiReady = n > 0;
+    $('midistat').textContent = n ? 'MIDI connected' : 'No MIDI input found';
+  }
+  function onMidi(e) {
+    const sel = $('midiin').value;
+    if (sel !== 'all' && e.target.id !== sel) return;
+    const [st, d1, d2] = e.data, k = st & 0xf0;
+    if (k === 0x90 && d2 > 0) noteOn(d1, d2 / 127);
+    else if (k === 0x80 || k === 0x90) noteOff(d1);
+    else if (k === 0xb0 && d1 === 64) pedal(d2 >= 64);
+  }
+
+  // on-screen keyboard (mouse / touch)
+  function keyAt(x, y) {
+    const ph = G.H - G.kbH; if (y < ph) return null;
+    for (let m = G.lo; m <= G.hi; m++) { const k = G.keys[m]; if (k.black && x >= k.x && x < k.x + k.w && y < ph + G.kbH * 0.62) return m; }
+    for (let m = G.lo; m <= G.hi; m++) { const k = G.keys[m]; if (!k.black && x >= k.x && x < k.x + k.w) return m; }
+    return null;
+  }
+  let mouseKey = null;
+  const rel = (e) => { const r = canvas.getBoundingClientRect(); return keyAt(e.clientX - r.left, e.clientY - r.top); };
+  canvas.addEventListener('pointerdown', (e) => { const m = rel(e); if (m === null) return; canvas.setPointerCapture(e.pointerId); mouseKey = m; noteOn(m, 0.8); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (mouseKey === null) return;
+    const m = rel(e); if (m === null || m === mouseKey) return;
+    noteOff(mouseKey); mouseKey = m; noteOn(m, 0.8);
+  });
+  const mouseUp = () => { if (mouseKey !== null) noteOff(mouseKey); mouseKey = null; };
+  canvas.addEventListener('pointerup', mouseUp); canvas.addEventListener('pointercancel', mouseUp);
 
   // ───────────────────────── loading ─────────────────────────
   function toast(text) {
@@ -112,6 +213,8 @@
     S.show = song.tracks.map((t) => !t.drums);
     S.snd = S.show.slice();
     if (!S.show.some(Boolean)) { S.show = S.show.map(() => true); S.snd = S.show.slice(); }
+    S.gate = S.show.slice(); S.done = 0; S.wrong = 0;
+    buildSteps(); syncStep();
     $('songname').textContent = name; $('songname').title = name;
     $('drop').hidden = true;
     buildTracks(); buildSheet(); layout(); buildTimelineBg();
@@ -129,13 +232,14 @@
     S.song.tracks.forEach((t, i) => {
       const row = document.createElement('div'); row.className = 'trk';
       row.innerHTML = '<span class="sw"></span><span class="nm"></span>' +
-        '<label><input type="checkbox" data-k="show"> show</label><label><input type="checkbox" data-k="snd"> sound</label>';
+        '<label><input type="checkbox" data-k="show"> show</label><label><input type="checkbox" data-k="snd"> sound</label>' +
+        '<label title="This track waits for you in wait mode"><input type="checkbox" data-k="gate"> wait</label>';
       row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
       row.querySelector('.nm').innerHTML = '';
       row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
-      for (const k of ['show', 'snd']) {
+      for (const k of ['show', 'snd', 'gate']) {
         const cb = row.querySelector('[data-k=' + k + ']'); cb.checked = S[k][i];
-        cb.onchange = () => { S[k][i] = cb.checked; if (k === 'snd') resync(); };
+        cb.onchange = () => { S[k][i] = cb.checked; if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
       }
       box.append(row);
     });
@@ -224,6 +328,11 @@
     if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
   }
 
+  function keyColor(m) {
+    if (S.held.has(m)) return S.waiting && !S.expect.has(m) ? '#ff5d6c' : '#5dffa0';   // green = good, red = wrong note
+    return S.act[m];
+  }
+
   function draw() {
     const { W, H } = G; if (!W) return;
     c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
@@ -271,6 +380,9 @@
       c.globalAlpha = 1; c.restore();
     }
 
+    // hint: keys the player still has to press
+    if (S.waiting) { const st = S.steps[S.stepIdx]; if (st) for (const n of st.notes) if (!S.hit.has(n.midi) && !S.act[n.midi]) S.act[n.midi] = COLORS[n.track % COLORS.length]; }
+
     // hit line
     c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0, ph - 1, W, 2);
 
@@ -278,14 +390,18 @@
     const bh = G.kbH * 0.62;
     for (let m = G.lo; m <= G.hi; m++) {
       const k = G.keys[m]; if (k.black) continue;
-      c.fillStyle = S.act[m] || '#f2f3f6'; c.fillRect(k.x + 0.5, ph, k.w - 1, G.kbH);
+      c.fillStyle = keyColor(m) || '#f2f3f6'; c.fillRect(k.x + 0.5, ph, k.w - 1, G.kbH);
       c.fillStyle = '#9aa0ad'; c.fillRect(k.x, ph, 1, G.kbH);
       if (m % 12 === 0) { c.fillStyle = '#6b7080'; c.font = '10px system-ui'; c.textBaseline = 'alphabetic'; c.fillText('C' + (m / 12 - 1), k.x + 3, H - 5); }
     }
     for (let m = G.lo; m <= G.hi; m++) {
       const k = G.keys[m]; if (!k.black) continue;
-      c.fillStyle = S.act[m] || '#15171d'; c.fillRect(k.x, ph, k.w, bh);
+      c.fillStyle = keyColor(m) || '#15171d'; c.fillRect(k.x, ph, k.w, bh);
       c.strokeStyle = '#000'; c.lineWidth = 1; c.strokeRect(k.x + 0.5, ph + 0.5, k.w - 1, bh);
+    }
+    if (S.waiting) {                                          // pulsing outline on keys still to be played
+      c.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * Math.sin(performance.now() / 160)) + ')'; c.lineWidth = 3;
+      for (const m of S.expect) { const k = G.keys[m]; if (k && !S.hit.has(m)) c.strokeRect(k.x + 1.5, ph + 1.5, k.w - 3, (k.black ? bh : G.kbH) - 3); }
     }
   }
 
@@ -346,12 +462,14 @@
   tl.addEventListener('pointercancel', endDrag);
 
   // ───────────────────────── UI wiring ─────────────────────────
-  let lastPos = '';
+  let lastPos = '', lastWait = null;
   function updateUI() {
     const s = S.song; if (!s) return;
     const p = fmt(S.t) + ' / ' + fmt(s.duration);
     if (p !== lastPos) { $('pos').textContent = p; lastPos = p; }
     updateSheet();
+    const w = S.wait ? 'Step ' + Math.min(S.stepIdx + 1, S.steps.length) + '/' + S.steps.length + ' · ' + S.wrong + ' wrong' + (S.waiting ? ' · your turn' : '') : '';
+    if (w !== lastWait) { $('waitstat').textContent = w; lastWait = w; }
   }
 
   function frame() { update(); draw(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
@@ -369,6 +487,8 @@
   $('follow').onchange = (e) => (S.follow = e.target.checked);
   function toggleSound() { S.sound = !S.sound; $('snd').classList.toggle('on', S.sound); resync(); }
   $('snd').onclick = toggleSound;
+  $('wait').onclick = () => setWait(!S.wait);
+  $('midibtn').onclick = connectMidi;
 
   // buttons shouldn't keep focus (otherwise Space would re-click them)
   document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });
@@ -389,6 +509,7 @@
       case 'ArrowUp': case '+': case '=': setSpeed(S.speed + 0.05); break;
       case 'ArrowDown': case '-': case '_': setSpeed(S.speed - 0.05); break;
       case 'm': case 'M': toggleSound(); break;
+      case 'w': case 'W': setWait(!S.wait); break;
       default: h = false;
     }
     if (h) e.preventDefault();
@@ -406,5 +527,6 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
+  window.__piano = { S, update, noteOn, noteOff, seek, play, pause, setWait };   // debug/test hook
   layout(); frame();
 })();

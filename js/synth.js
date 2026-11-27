@@ -28,20 +28,23 @@
     get now() { return Tone.now(); }
     setVolume(v) { this.volume = v; this.master.gain.rampTo(v, 0.03); }
 
+    _build() {
+      if (this.loaded) {
+        const urls = {}; for (const k of Object.keys(URLS)) urls[k] = this.buffers.get(k);
+        return { v: new Tone.Sampler({ urls, release: 0.8 }), kind: 'sampler' };
+      }
+      const v = new Tone.PolySynth(Tone.Synth, { maxPolyphony: 48, oscillator: { type: 'triangle' },
+        envelope: { attack: 0.005, decay: 0.8, sustain: 0.15, release: 0.4 } });
+      v.volume.value = -8;
+      return { v, kind: 'synth' };
+    }
+
     _voice() {
       // switch from the fallback synth to the piano as soon as samples are ready
       if (!this.cur || (this.cur.kind === 'synth' && this.loaded)) {
         const old = this.cur;
         const g = new Tone.Gain(1).connect(this.reverb);
-        let v, kind;
-        if (this.loaded) {
-          const urls = {}; for (const k of Object.keys(URLS)) urls[k] = this.buffers.get(k);
-          v = new Tone.Sampler({ urls, release: 0.8 }).connect(g); kind = 'sampler';
-        } else {
-          v = new Tone.PolySynth(Tone.Synth, { maxPolyphony: 48, oscillator: { type: 'triangle' },
-            envelope: { attack: 0.005, decay: 0.8, sustain: 0.15, release: 0.4 } }).connect(g);
-          v.volume.value = -8; kind = 'synth';
-        }
+        const { v, kind } = this._build(); v.connect(g);
         this.cur = { v, g, kind };
         if (old) this._retire(old);
       }
@@ -52,6 +55,19 @@
     play(midi, vel, when, dur) {
       const v = this._voice(); this.dirty = true;
       v.triggerAttackRelease(440 * Math.pow(2, (midi - 69) / 12), Math.max(0.05, dur), when, Math.max(0.05, vel));
+    }
+
+    /** Live (controller) notes use their own voice bank so seeks/pauses never cut the player's playing. */
+    live(midi, vel, on) {
+      const f = 440 * Math.pow(2, (midi - 69) / 12);
+      if (on) {
+        if (!this.liveV || (this.liveV.kind === 'synth' && this.loaded)) {
+          const old = this.liveV;
+          this.liveV = this._build(); this.liveV.v.connect(this.reverb);
+          if (old) { try { old.v.releaseAll(); } catch (e) {} setTimeout(() => { try { old.v.dispose(); } catch (e) {} }, 2000); }
+        }
+        this.liveV.v.triggerAttack(f, Tone.now(), Math.max(0.05, vel));
+      } else if (this.liveV) this.liveV.v.triggerRelease(f, Tone.now());
     }
 
     _retire(o) {

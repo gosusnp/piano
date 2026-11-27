@@ -70,6 +70,8 @@
       this.voices.add(voice);
     }
 
+    live(midi, vel, on) { if (on && this.ctx) this.play(midi, vel, this.ctx.currentTime, 1.5); }
+
     stopAll() { for (const v of [...this.voices]) v.kill(); }
   }
 

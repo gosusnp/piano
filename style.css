@@ -59,7 +59,7 @@ aside { display: flex; flex-direction: column; border-left: 1px solid var(--line
 .beats button.cur { background: var(--accent); color: #04121a; border-color: var(--accent); }
 
 .tracks { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
-.trk { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; }
+.trk { display: grid; grid-template-columns: 12px 1fr auto auto auto; gap: 8px; align-items: center; }
 .trk .sw { width: 12px; height: 12px; border-radius: 3px; }
 .trk .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trk .nm small { color: var(--dim); }
@@ -76,3 +76,6 @@ kbd { background: #1c2230; border: 1px solid var(--line); border-bottom-width: 2
   .sheet { max-height: 260px; }
 }
 .audiostat{color:var(--dim);font-size:12px}
+
+.tgl.on { background: #5dffa0; color: #04170d; border-color: #5dffa0; font-weight: 600; }
+.trk label { font-size: 11px; }
