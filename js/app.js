@@ -75,7 +75,10 @@
 
   function setSpeed(v) {
     S.speed = Math.min(2, Math.max(0.25, Math.round(v * 20) / 20));
-    $('speed').value = S.speed; $('speedOut').textContent = Math.round(S.speed * 100) + '%';
+    $('speed').value = S.speed;
+    const sel = $('speedSel'), pct = Math.round(S.speed * 100), preset = [...sel.options].find((o) => o.value !== '' && Math.round(+o.value * 100) === pct);
+    if (preset) sel.value = preset.value;
+    else { const c = $('speedCustom'); c.textContent = pct + '%'; c.value = String(S.speed); c.hidden = false; sel.value = c.value; }   // slider between presets
     if (S.playing) { S.lastPerf = performance.now(); resync(); }
   }
 
@@ -672,6 +675,7 @@
   $('prevM').onclick = () => stepMeasure(-1); $('nextM').onclick = () => stepMeasure(1);
   $('slower').onclick = () => setSpeed(S.speed - 0.05); $('faster').onclick = () => setSpeed(S.speed + 0.05);
   $('speed').oninput = (e) => setSpeed(+e.target.value);
+  $('speedSel').onchange = (e) => { if (e.target.value !== '') setSpeed(+e.target.value); e.target.blur(); };
   $('zoom').oninput = (e) => (S.look = +e.target.value);
   $('vol').oninput = (e) => synth.setVolume(+e.target.value);
   $('range').onchange = (e) => { S.range = e.target.value; layout(); };
