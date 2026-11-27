@@ -348,13 +348,23 @@
         '<label title="This track waits for you in wait mode"><input type="checkbox" data-k="gate"> wait</label>' +
         '<button class="only" title="Only this track: show, sound and wait on it, everything else off. Click again to restore.">only</button>';
       row.classList.toggle('solo', S.solo === i);
+      const refreshOff = () => row.classList.toggle('off', !S.show[i] && !S.snd[i] && !S.gate[i]);
+      refreshOff();
       row.querySelector('.only').onclick = () => toggleSolo(i);
+      // clicking the title toggles the whole row: all three on, or (if all were on) all three off
+      const toggleRow = () => {
+        const v = !(S.show[i] && S.snd[i] && S.gate[i]);
+        S.show[i] = S.snd[i] = S.gate[i] = v; S.solo = null; row.classList.remove('solo');
+        row.querySelectorAll('input[type=checkbox]').forEach((cb) => (cb.checked = v));
+        refreshOff(); buildSteps(); syncStep(); resync();
+      };
+      for (const el of [row.querySelector('.sw'), row.querySelector('.nm')]) { el.onclick = toggleRow; el.title = 'Click to toggle show, sound and wait for this track'; }
       row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
       row.querySelector('.nm').innerHTML = '';
       row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
       for (const k of ['show', 'snd', 'gate']) {
         const cb = row.querySelector('[data-k=' + k + ']'); cb.checked = S[k][i];
-        cb.onchange = () => { S[k][i] = cb.checked; S.solo = null; row.classList.remove('solo'); if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
+        cb.onchange = () => { S[k][i] = cb.checked; S.solo = null; row.classList.remove('solo'); refreshOff(); if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
       }
       box.append(row);
     });
