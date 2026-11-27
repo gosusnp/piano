@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Piano Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>Piano Guide</h1>
+    <label class="btn" for="file">Open MIDI…</label>
+    <input id="file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+    <button id="demo" class="btn">Demo song</button>
+    <span id="songname" class="songname">No file loaded</span>
+    <span class="spacer"></span>
+    <label>Keys
+      <select id="range"><option value="auto">Fit song</option><option value="full">All 88</option></select>
+    </label>
+    <label>Fall time <input id="zoom" type="range" min="1.5" max="8" step="0.25" value="3.5"></label>
+    <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+    <button id="snd" class="btn toggle on" title="Toggle sound (M)">Sound</button>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div id="view" class="view">
+        <canvas id="piano"></canvas>
+        <div id="drop" class="drop"><div><b>Drop a .mid file here</b><br>or use “Open MIDI…” / “Demo song”</div></div>
+        <div id="msg" class="msg" hidden></div>
+      </div>
+      <div class="timeline-wrap"><canvas id="timeline" title="Click or drag to seek"></canvas></div>
+      <div class="transport">
+        <button id="prevM" title="Previous measure (Shift+←, PageUp)">⏮ Measure</button>
+        <button id="prevB" title="Back one beat (←)">◀ Beat</button>
+        <button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
+        <button id="nextB" title="Forward one beat (→)">Beat ▶</button>
+        <button id="nextM" title="Next measure (Shift+→, PageDown)">Measure ⏭</button>
+        <span class="sep"></span>
+        <button id="slower" title="Slower (↓ or -)">−</button>
+        <input id="speed" type="range" min="0.25" max="2" step="0.05" value="1" title="Playback speed">
+        <button id="faster" title="Faster (↑ or +)">+</button>
+        <output id="speedOut">100%</output>
+        <span class="spacer"></span>
+        <output id="pos" class="pos">0:00.0 / 0:00.0</output>
+        <output id="where" class="where">—</output>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel sheetpanel">
+        <h2>Time sheet <label class="follow"><input type="checkbox" id="follow" checked> follow</label></h2>
+        <div id="sheet" class="sheet"></div>
+      </section>
+      <section class="panel">
+        <h2>Tracks</h2>
+        <div id="tracks" class="tracks"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer>
+    <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> beat · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd> measure ·
+    <kbd>Home</kbd><kbd>End</kbd> start/end · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>M</kbd> sound
+  </footer>
+
+  <script src="js/midi.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/synth.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

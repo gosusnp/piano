@@ -1,0 +1,405 @@
+/* Piano Guide — one clock (S.t, song seconds) drives canvas, timeline, time sheet and audio scheduling. */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const COLORS = ['#4cc9f0', '#f72585', '#80ed99', '#ffd166', '#b388ff', '#ff9f1c', '#2ec4b6', '#ef476f'];
+  const BLACK = [1, 3, 6, 8, 10];
+  const isBlack = (m) => BLACK.includes(m % 12);
+  const lb = (arr, v, get) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (get(arr[m]) < v) lo = m + 1; else hi = m; } return lo; };
+  const lastLE = (arr, t) => Math.max(0, lb(arr, t + 1e-6, (x) => x.time) - 1);
+  const fmt = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+
+  const S = {
+    song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
+    sound: true, look: 3.5, range: 'auto', show: [], snd: [], follow: true,
+    act: new Array(128).fill(null), curMeasure: -1, curBeat: -1,
+  };
+  const synth = new Synth();
+  const G = { W: 0, H: 0, dpr: 1, kbH: 120, lo: 21, hi: 108, keys: [] };
+
+  const view = $('view'), canvas = $('piano'), c = canvas.getContext('2d');
+  const tl = $('timeline'), tc = tl.getContext('2d');
+  let tlBg = null;
+
+  // ───────────────────────── transport / clock ─────────────────────────
+  function sndOn(n) { return S.sound && S.snd[n.track]; }
+
+  /** Re-anchor audio to S.t: silence everything, rewind the schedule cursor, re-trigger notes held across t. */
+  function resync() {
+    synth.stopAll();
+    const s = S.song; if (!s) return;
+    S.cursor = lb(s.notes, S.t, (n) => n.time);
+    if (!S.playing || !synth.ctx) return;
+    for (let i = lb(s.notes, S.t - s.maxDur, (n) => n.time); i < S.cursor; i++) {
+      const n = s.notes[i];
+      if (n.end > S.t + 0.03 && sndOn(n)) synth.play(n.midi, n.vel, synth.now, (n.end - S.t) / S.speed);
+    }
+  }
+
+  function seek(t) {
+    const s = S.song; if (!s) return;
+    S.t = Math.min(Math.max(0, t), s.duration);
+    resync();
+    if (S.playing) S.lastPerf = performance.now();
+  }
+
+  function play() {
+    const s = S.song; if (!s || S.playing) return;
+    synth.ensure();
+    if (S.t >= s.duration - 0.01) S.t = 0;
+    S.playing = true; S.lastPerf = performance.now();
+    resync();
+    $('play').textContent = '⏸ Pause';
+  }
+  function pause() {
+    if (!S.playing) return;
+    S.playing = false; synth.stopAll();
+    $('play').textContent = '▶ Play';
+  }
+  const toggle = () => (S.playing ? pause() : play());
+
+  function setSpeed(v) {
+    S.speed = Math.min(2, Math.max(0.25, Math.round(v * 20) / 20));
+    $('speed').value = S.speed; $('speedOut').textContent = Math.round(S.speed * 100) + '%';
+    if (S.playing) { S.lastPerf = performance.now(); resync(); }
+  }
+
+  function stepBeat(dir) {
+    const s = S.song; if (!s) return;
+    if (dir > 0) { const i = lb(s.beats, S.t + 0.001, (b) => b.time); seek(i < s.beats.length ? s.beats[i].time : s.duration); }
+    else { const i = lb(s.beats, S.t - 0.03, (b) => b.time) - 1; seek(i >= 0 ? s.beats[i].time : 0); }
+  }
+  function stepMeasure(dir) {
+    const s = S.song; if (!s) return;
+    if (dir > 0) { const i = lb(s.measures, S.t + 0.001, (m) => m.time); seek(i < s.measures.length ? s.measures[i].time : s.duration); }
+    else { const i = lb(s.measures, S.t - 0.3, (m) => m.time) - 1; seek(i >= 0 ? s.measures[i].time : 0); }
+  }
+
+  /** Advance the clock and schedule audio. Idempotent: called from rAF and a 25ms timer. */
+  function update() {
+    const s = S.song; if (!s || !S.playing) return;
+    const now = performance.now();
+    S.t += ((now - S.lastPerf) / 1000) * S.speed;
+    S.lastPerf = now;
+    if (S.t >= s.duration) { S.t = s.duration; pause(); return; }
+    if (!synth.ctx || !S.sound) { while (S.cursor < s.notes.length && s.notes[S.cursor].time < S.t) S.cursor++; return; }
+    const horizon = S.t + 0.3 * S.speed;
+    while (S.cursor < s.notes.length) {
+      const n = s.notes[S.cursor];
+      if (n.time >= horizon) break;
+      S.cursor++;
+      if (n.time < S.t - 0.1 || !S.snd[n.track]) continue;       // stale (tab stalled) or muted
+      synth.play(n.midi, n.vel, synth.now + Math.max(0, (n.time - S.t) / S.speed), Math.max(0.05, (n.end - n.time) / S.speed));
+    }
+  }
+
+  // ───────────────────────── loading ─────────────────────────
+  function toast(text) {
+    const m = $('msg'); m.textContent = text; m.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => (m.hidden = true), 5000);
+  }
+
+  function load(buf, name) {
+    let song;
+    try { song = MidiParser.parse(buf); } catch (e) { toast(e.message); return; }
+    pause();
+    S.song = song; S.t = 0; S.cursor = 0; S.curMeasure = S.curBeat = -1;
+    S.show = song.tracks.map((t) => !t.drums);
+    S.snd = S.show.slice();
+    if (!S.show.some(Boolean)) { S.show = S.show.map(() => true); S.snd = S.show.slice(); }
+    $('songname').textContent = name; $('songname').title = name;
+    $('drop').hidden = true;
+    buildTracks(); buildSheet(); layout(); buildTimelineBg();
+    document.querySelectorAll('.transport button').forEach((b) => (b.disabled = false));
+  }
+
+  async function openFile(file) {
+    if (!file) return;
+    load(await file.arrayBuffer(), file.name);
+  }
+
+  // ───────────────────────── side panels ─────────────────────────
+  function buildTracks() {
+    const box = $('tracks'); box.innerHTML = '';
+    S.song.tracks.forEach((t, i) => {
+      const row = document.createElement('div'); row.className = 'trk';
+      row.innerHTML = '<span class="sw"></span><span class="nm"></span>' +
+        '<label><input type="checkbox" data-k="show"> show</label><label><input type="checkbox" data-k="snd"> sound</label>';
+      row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
+      row.querySelector('.nm').innerHTML = '';
+      row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
+      for (const k of ['show', 'snd']) {
+        const cb = row.querySelector('[data-k=' + k + ']'); cb.checked = S[k][i];
+        cb.onchange = () => { S[k][i] = cb.checked; if (k === 'snd') resync(); };
+      }
+      box.append(row);
+    });
+  }
+
+  function buildSheet() {
+    const sheet = $('sheet'); sheet.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    S.song.measures.forEach((m, i) => {
+      const row = document.createElement('div'); row.className = 'row'; row.dataset.i = i;
+      const b = document.createElement('button'); b.className = 'main'; b.dataset.i = i;
+      b.innerHTML = '<span class="mn"></span><span class="tm"></span><span class="meta"></span>';
+      b.children[0].textContent = m.n; b.children[1].textContent = fmt(m.time);
+      b.children[2].textContent = (m.bpm ? '♩=' + Math.round(m.bpm) + ' · ' : '') + m.num + '/' + m.den;
+      const beats = document.createElement('div'); beats.className = 'beats';
+      row.append(b, beats); frag.append(row);
+    });
+    sheet.append(frag);
+  }
+
+  $('sheet').addEventListener('click', (e) => {
+    const s = S.song; if (!s) return;
+    const beat = e.target.closest('[data-b]');
+    if (beat) return seek(s.beats[+beat.dataset.b].time);
+    const main = e.target.closest('.main');
+    if (main) seek(s.measures[+main.dataset.i].time);
+  });
+
+  function updateSheet() {
+    const s = S.song; if (!s) return;
+    const idx = lastLE(s.measures, S.t);
+    if (idx !== S.curMeasure) {
+      const sheet = $('sheet');
+      const prev = sheet.children[S.curMeasure]; if (prev) prev.classList.remove('active');
+      const row = sheet.children[idx]; row.classList.add('active');
+      const m = s.measures[idx], holder = row.querySelector('.beats');
+      if (!holder.childElementCount) {
+        for (let b = 0; b < m.beatCount; b++) {
+          const x = document.createElement('button'); x.textContent = b + 1; x.dataset.b = m.beatStart + b; holder.append(x);
+        }
+      }
+      S.curMeasure = idx; S.curBeat = -1;
+      if (S.follow) sheet.scrollTop = row.offsetTop - sheet.offsetTop - sheet.clientHeight / 3;
+    }
+    const bi = lastLE(s.beats, S.t);
+    if (bi !== S.curBeat) {
+      const holder = $('sheet').children[S.curMeasure].querySelector('.beats');
+      for (const x of holder.children) x.classList.toggle('cur', +x.dataset.b === bi);
+      S.curBeat = bi;
+      const b = s.beats[bi], m = s.measures[S.curMeasure];
+      $('where').textContent = 'Bar ' + b.measure + ' · beat ' + b.beat + ' · ' + (m.bpm ? '♩=' + Math.round(m.bpm * S.speed) + ' · ' : '') + m.num + '/' + m.den;
+    }
+  }
+
+  // ───────────────────────── piano view ─────────────────────────
+  function computeRange() {
+    const s = S.song;
+    let lo = 21, hi = 108;
+    if (s && S.range === 'auto') {
+      lo = Math.max(21, Math.floor(s.minNote / 12) * 12);
+      hi = Math.min(108, Math.floor(s.maxNote / 12) * 12 + 11);
+      while (hi - lo < 35) { if (lo > 21) lo = Math.max(21, lo - 12); if (hi - lo < 35 && hi < 108) hi = Math.min(108, hi + 12); if (lo === 21 && hi === 108) break; }
+    }
+    if (isBlack(lo)) lo--; if (isBlack(hi)) hi++;
+    G.lo = lo; G.hi = hi;
+  }
+
+  function layout() {
+    computeRange();
+    const w = view.clientWidth, h = view.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!w || !h) return;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    Object.assign(G, { W: w, H: h, dpr, kbH: Math.round(Math.min(190, Math.max(80, h * 0.22))) });
+    let nw = 0; for (let m = G.lo; m <= G.hi; m++) if (!isBlack(m)) nw++;
+    const ww = w / nw, bw = ww * 0.6; let wi = 0;
+    G.keys = [];
+    for (let m = G.lo; m <= G.hi; m++) {
+      if (isBlack(m)) G.keys[m] = { x: wi * ww - bw / 2, w: bw, black: true };
+      else G.keys[m] = { x: wi++ * ww, w: ww, black: false };
+    }
+    buildTimelineBg();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+  }
+
+  function draw() {
+    const { W, H } = G; if (!W) return;
+    c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+    c.fillStyle = '#0b0d12'; c.fillRect(0, 0, W, H);
+    const ph = H - G.kbH, s = S.song, t = S.t;
+    S.act.fill(null);
+
+    // lane shading for black keys, octave lines at each C
+    for (let m = G.lo; m <= G.hi; m++) {
+      const k = G.keys[m];
+      if (k.black) { c.fillStyle = 'rgba(255,255,255,.025)'; c.fillRect(k.x, 0, k.w, ph); }
+      else if (m % 12 === 0 || m % 12 === 5) { c.fillStyle = m % 12 === 0 ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.05)'; c.fillRect(k.x, 0, 1, ph); }
+    }
+
+    if (s) {
+      const pps = ph / S.look;
+      c.save(); c.beginPath(); c.rect(0, 0, W, ph); c.clip();
+
+      // beat / measure grid
+      c.font = '11px system-ui'; c.textBaseline = 'top';
+      for (let i = lb(s.beats, t - 0.05, (b) => b.time); i < s.beats.length; i++) {
+        const b = s.beats[i]; if (b.time > t + S.look) break;
+        const y = Math.round(ph - (b.time - t) * pps) + 0.5;
+        c.strokeStyle = b.beat === 1 ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.08)';
+        c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+        if (b.beat === 1) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText(String(b.measure), 6, y + 3); }
+      }
+
+      // notes
+      const notes = s.notes, tEnd = t + S.look;
+      for (let i = lb(notes, t - s.maxDur, (n) => n.time); i < notes.length; i++) {
+        const n = notes[i]; if (n.time > tEnd) break;
+        if (n.end < t || !S.show[n.track]) continue;
+        const k = G.keys[n.midi]; if (!k) continue;
+        const col = COLORS[n.track % COLORS.length];
+        const yb = Math.min(ph, ph - (n.time - t) * pps) - 1;
+        let yt = ph - (n.end - t) * pps; if (yb - yt < 4) yt = yb - 4;
+        const active = n.time <= t && n.end > t;
+        if (active) S.act[n.midi] = col;
+        const inset = k.black ? 1 : 2;
+        c.globalAlpha = 0.55 + 0.45 * n.vel;
+        c.fillStyle = col; roundRect(k.x + inset, yt, k.w - inset * 2, yb - yt, 4); c.fill();
+        if (active) { c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); }
+      }
+      c.globalAlpha = 1; c.restore();
+    }
+
+    // hit line
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0, ph - 1, W, 2);
+
+    // keyboard
+    const bh = G.kbH * 0.62;
+    for (let m = G.lo; m <= G.hi; m++) {
+      const k = G.keys[m]; if (k.black) continue;
+      c.fillStyle = S.act[m] || '#f2f3f6'; c.fillRect(k.x + 0.5, ph, k.w - 1, G.kbH);
+      c.fillStyle = '#9aa0ad'; c.fillRect(k.x, ph, 1, G.kbH);
+      if (m % 12 === 0) { c.fillStyle = '#6b7080'; c.font = '10px system-ui'; c.textBaseline = 'alphabetic'; c.fillText('C' + (m / 12 - 1), k.x + 3, H - 5); }
+    }
+    for (let m = G.lo; m <= G.hi; m++) {
+      const k = G.keys[m]; if (!k.black) continue;
+      c.fillStyle = S.act[m] || '#15171d'; c.fillRect(k.x, ph, k.w, bh);
+      c.strokeStyle = '#000'; c.lineWidth = 1; c.strokeRect(k.x + 0.5, ph + 0.5, k.w - 1, bh);
+    }
+  }
+
+  // ───────────────────────── timeline ─────────────────────────
+  function buildTimelineBg() {
+    const w = tl.clientWidth, h = tl.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!w || !h) return;
+    tl.width = Math.round(w * dpr); tl.height = Math.round(h * dpr);
+    tlBg = null;
+    const s = S.song; if (!s) return;
+    const off = document.createElement('canvas'); off.width = tl.width; off.height = tl.height;
+    const o = off.getContext('2d'); o.scale(dpr, dpr);
+    o.fillStyle = '#10141c'; o.fillRect(0, 0, w, h);
+    const bins = new Float32Array(Math.ceil(w)); let mx = 1;
+    for (const n of s.notes) {
+      if (s.tracks[n.track].drums) continue;
+      const a = Math.floor((n.time / s.duration) * (bins.length - 1)), b = Math.max(a, Math.floor((n.end / s.duration) * (bins.length - 1)));
+      for (let i = a; i <= b; i++) mx = Math.max(mx, ++bins[i]);
+    }
+    o.fillStyle = 'rgba(76,201,240,.45)';
+    for (let i = 0; i < bins.length; i++) { const bh = (bins[i] / mx) * (h - 18); o.fillRect(i, h - bh, 1, bh); }
+    // measure ticks + labels
+    const ms = s.measures; let step = 1; while ((w / ms.length) * step < 5) step *= 2;
+    let labelStep = 1; while ((w / ms.length) * labelStep < 46) labelStep *= 2;
+    o.font = '10px system-ui'; o.textBaseline = 'top';
+    ms.forEach((m, i) => {
+      if (i % step) return;
+      const x = Math.round((m.time / s.duration) * w) + 0.5;
+      o.strokeStyle = 'rgba(255,255,255,.18)'; o.beginPath(); o.moveTo(x, 0); o.lineTo(x, i % labelStep ? 6 : 12); o.stroke();
+      if (!(i % labelStep)) { o.fillStyle = 'rgba(255,255,255,.55)'; o.fillText(String(m.n), x + 3, 1); }
+    });
+    tlBg = off;
+  }
+
+  function drawTimeline() {
+    const w = tl.clientWidth, h = tl.clientHeight, s = S.song;
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.clearRect(0, 0, tl.width, tl.height);
+    if (tlBg) tc.drawImage(tlBg, 0, 0);
+    if (!s) return;
+    tc.setTransform(tl.width / w, 0, 0, tl.height / h, 0, 0);
+    const x = (S.t / s.duration) * w;
+    tc.fillStyle = 'rgba(76,201,240,.16)'; tc.fillRect(0, 0, x, h);
+    tc.fillStyle = '#fff'; tc.fillRect(x - 1, 0, 2, h);
+    tc.beginPath(); tc.moveTo(x - 5, 0); tc.lineTo(x + 5, 0); tc.lineTo(x, 7); tc.fill();
+  }
+
+  let drag = null;
+  const tlTime = (e) => { const r = tl.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * S.song.duration; };
+  tl.addEventListener('pointerdown', (e) => {
+    if (!S.song) return;
+    tl.setPointerCapture(e.pointerId);
+    drag = { was: S.playing }; pause(); seek(tlTime(e));
+  });
+  tl.addEventListener('pointermove', (e) => { if (drag) seek(tlTime(e)); });
+  const endDrag = () => { if (!drag) return; const was = drag.was; drag = null; if (was) play(); };
+  tl.addEventListener('pointerup', endDrag);
+  tl.addEventListener('pointercancel', endDrag);
+
+  // ───────────────────────── UI wiring ─────────────────────────
+  let lastPos = '';
+  function updateUI() {
+    const s = S.song; if (!s) return;
+    const p = fmt(S.t) + ' / ' + fmt(s.duration);
+    if (p !== lastPos) { $('pos').textContent = p; lastPos = p; }
+    updateSheet();
+  }
+
+  function frame() { update(); draw(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
+
+  $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
+  $('play').onclick = toggle;
+  $('prevB').onclick = () => stepBeat(-1); $('nextB').onclick = () => stepBeat(1);
+  $('prevM').onclick = () => stepMeasure(-1); $('nextM').onclick = () => stepMeasure(1);
+  $('slower').onclick = () => setSpeed(S.speed - 0.05); $('faster').onclick = () => setSpeed(S.speed + 0.05);
+  $('speed').oninput = (e) => setSpeed(+e.target.value);
+  $('zoom').oninput = (e) => (S.look = +e.target.value);
+  $('vol').oninput = (e) => synth.setVolume(+e.target.value);
+  $('range').onchange = (e) => { S.range = e.target.value; layout(); };
+  $('follow').onchange = (e) => (S.follow = e.target.checked);
+  function toggleSound() { S.sound = !S.sound; $('snd').classList.toggle('on', S.sound); resync(); }
+  $('snd').onclick = toggleSound;
+
+  // buttons shouldn't keep focus (otherwise Space would re-click them)
+  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox')) return;
+    let h = true;
+    switch (e.key) {
+      case ' ': toggle(); break;
+      case 'ArrowLeft': e.shiftKey ? stepMeasure(-1) : stepBeat(-1); break;
+      case 'ArrowRight': e.shiftKey ? stepMeasure(1) : stepBeat(1); break;
+      case 'PageUp': stepMeasure(-1); break;
+      case 'PageDown': stepMeasure(1); break;
+      case 'Home': seek(0); break;
+      case 'End': if (S.song) seek(S.song.duration); break;
+      case 'ArrowUp': case '+': case '=': setSpeed(S.speed + 0.05); break;
+      case 'ArrowDown': case '-': case '_': setSpeed(S.speed - 0.05); break;
+      case 'm': case 'M': toggleSound(); break;
+      default: h = false;
+    }
+    if (h) e.preventDefault();
+  });
+  document.addEventListener('keyup', (e) => { if (e.key === ' ') e.preventDefault(); });
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  // drag & drop
+  ['dragenter', 'dragover'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); view.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); view.classList.remove('dragover'); }));
+  window.addEventListener('drop', (e) => openFile(e.dataTransfer.files[0]));
+
+  new ResizeObserver(layout).observe(view);
+  new ResizeObserver(buildTimelineBg).observe(tl);
+  setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
+  document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
+  layout(); frame();
+})();
