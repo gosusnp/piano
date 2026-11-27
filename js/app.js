@@ -614,6 +614,7 @@
   $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
   $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
   $('play').onclick = toggle;
+  $('toStart').onclick = () => { seek(0); S.wrong = 0; S.done = 0; };
   $('prevB').onclick = () => stepBeat(-1); $('nextB').onclick = () => stepBeat(1);
   $('prevM').onclick = () => stepMeasure(-1); $('nextM').onclick = () => stepMeasure(1);
   $('slower').onclick = () => setSpeed(S.speed - 0.05); $('faster').onclick = () => setSpeed(S.speed + 0.05);
@@ -650,7 +651,7 @@
       case 'ArrowRight': e.shiftKey ? stepMeasure(1) : stepBeat(1); break;
       case 'PageUp': stepMeasure(-1); break;
       case 'PageDown': stepMeasure(1); break;
-      case 'Home': seek(0); break;
+      case 'Home': $('toStart').click(); break;
       case 'End': if (S.song) seek(S.song.duration); break;
       case 'ArrowUp': case '+': case '=': setSpeed(S.speed + 0.05); break;
       case 'ArrowDown': case '-': case '_': setSpeed(S.speed - 0.05); break;
