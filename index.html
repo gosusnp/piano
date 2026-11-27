@@ -51,15 +51,17 @@
         <button id="nextM" title="Next measure (Shift+→, PageDown)">Measure ⏭</button>
         <span class="sep"></span>
         <button id="wait" class="tgl" title="Wait for me (W): the clock only advances as you play the notes">Wait for me</button>
-        <output id="waitstat" class="audiostat"></output>
         <span class="sep"></span>
         <button id="slower" title="Slower (↓ or -)">−</button>
         <input id="speed" type="range" min="0.25" max="2" step="0.05" value="1" title="Playback speed">
         <button id="faster" title="Faster (↑ or +)">+</button>
         <output id="speedOut">100%</output>
+      </div>
+      <div class="status">
+        <output id="waitstat" class="waitstat"></output>
         <span class="spacer"></span>
         <output id="pos" class="pos">0:00.0 / 0:00.0</output>
-        <output id="where" class="where">—</output>
+        <output id="where" class="where">Bar – · beat – · ♩=– · –/–</output>
       </div>
     </section>
 

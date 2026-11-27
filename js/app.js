@@ -314,6 +314,7 @@
     try { song = MidiParser.parse(buf); } catch (e) { toast(e.message); return; }
     pause();
     S.song = song; S.t = 0; S.cursor = 0; S.curMeasure = S.curBeat = -1;
+    lastPos = ''; lastWait = null;
     S.show = song.tracks.map((t) => !t.drums);
     S.snd = S.show.slice();
     if (!S.show.some(Boolean)) { S.show = S.show.map(() => true); S.snd = S.show.slice(); }
