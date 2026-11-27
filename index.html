@@ -27,9 +27,10 @@
     <span id="lightctl" class="lightctl" hidden>
       <button id="lights" class="tgl" title="Light the keys you should press (MIDI out → LUMI / light-up keyboards)">Key lights</button>
       <select id="midiout" title="Light output port"></select>
-      <button id="calib" class="btn" title="Tell the app which note your lowest key sends">Calibrate</button>
-      <select id="kbcount" title="Number of keys on your keyboard"><option value="24">24 keys</option><option value="25">25</option><option value="37">37</option><option value="49">49</option><option value="61">61</option><option value="76">76</option><option value="88">88</option></select>
-      <button id="ltest" class="btn" title="Light a few keys for 2 seconds">Test</button>
+      <button id="calib" class="btn" title="Press your keyboard's lowest key, then its highest key">Calibrate</button>
+      <output id="lowout" class="audiostat"></output>
+      <button id="ltest" class="btn" title="Sweep: lights one MIDI note at a time (an octave below to an octave above the window)">Test sweep</button>
+      <span id="lightstat" class="audiostat"></span>
       <label title="Accept the right note in any octave (for small keyboards)"><input type="checkbox" id="anyoct"> any octave</label>
     </span>
   </header>
