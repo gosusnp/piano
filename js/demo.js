@@ -28,7 +28,7 @@
     ];
     const roots = [48, 48, 48, 43, 48, 48, 43, 48, 43, 43, 48, 43];
 
-    const cond = [meta(0, 0x03, str('Conductor')), meta(0, 0x58, [4, 2, 24, 8]), tempo(0, 100), tempo(8 * 4 * PPQ, 116), tempo(11 * 4 * PPQ, 80)];
+    const cond = [meta(0, 0x03, str('Conductor')), meta(0, 0x58, [4, 2, 24, 8]), meta(0, 0x59, [0, 0]), tempo(0, 100), tempo(8 * 4 * PPQ, 116), tempo(11 * 4 * PPQ, 80)];
     const rh = [meta(0, 0x03, str('Right hand')), { tick: 0, ord: 0, bytes: [0xc0, 0] }];
     const lh = [meta(0, 0x03, str('Left hand')), { tick: 0, ord: 0, bytes: [0xc1, 0] }];
 

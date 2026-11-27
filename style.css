@@ -109,3 +109,34 @@ kbd { background: #1c2230; border: 1px solid var(--line); border-bottom-width: 2
 #zoom { width: 84px; }
 #vol { width: 72px; }
 .lookout { min-width: 24ch; }
+
+/* view modes: waterfall (default) | sheet + waterfall | sheet only */
+.view { display: flex; flex-direction: column; }
+.water { position: relative; flex: 1; min-height: 0; }
+.sheetpane { display: none; flex-direction: column; min-height: 0; background: #f5f1e8; color: #2a2a2a; }
+.mode-split .sheetpane { display: flex; flex: 0 0 var(--sheet-h, 46%); }
+.mode-sheet .sheetpane { display: flex; flex: 1; }
+.mode-sheet .water { flex: 0 0 120px; }
+.sheetbar { display: flex; align-items: center; gap: 14px; padding: 4px 10px; background: #e9e3d6; border-bottom: 1px solid #d6cfbf; font-size: 12px; color: #5a5548; }
+.sheetbar label { display: flex; gap: 6px; align-items: center; }
+.sheetbar select { background: #fffdf8; color: #2a2a2a; border-color: #c9c1ae; padding: 1px 6px; font-size: 12px; }
+.sheetinfo { margin-left: auto; }
+.sheetwrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#sheetHost { position: absolute; inset: 0; }
+#sheetOverlay { position: absolute; inset: 0; cursor: pointer; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 2px 9px; font-size: 12px; background: #1c2230; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #04121a; font-weight: 600; }
+.waitstat { min-width: 18ch; }
+.where { min-width: 30ch; }
+
+.seg { flex: none; }
+.tolbox { flex: none; }
+
+.splithandle { display: none; flex: none; height: 9px; cursor: row-resize; background: #232a3a; border-top: 1px solid #323b52; border-bottom: 1px solid #0b0d12; touch-action: none; position: relative; z-index: 3; }
+.mode-split .splithandle { display: block; }
+.splithandle::after { content: ''; position: absolute; left: 50%; top: 2px; width: 38px; height: 3px; margin-left: -19px; border-radius: 2px; background: #6a7592; }
+.splithandle:hover, .splithandle:focus-visible, .splithandle.drag { background: #2d3750; outline: none; }
+.splithandle:hover::after, .splithandle.drag::after { background: var(--accent); }
+body.dragging-split { cursor: row-resize; user-select: none; }

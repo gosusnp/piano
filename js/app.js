@@ -11,7 +11,7 @@
 
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
-    sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
+    viewMode: 'water', splitFrac: 0.46, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
@@ -20,8 +20,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto' }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)) }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -31,7 +31,7 @@
   }
   const G = { W: 0, H: 0, dpr: 1, kbH: 120, lo: 21, hi: 108, keys: [] };
 
-  const view = $('view'), canvas = $('piano'), c = canvas.getContext('2d');
+  const view = $('view'), water = $('water'), canvas = $('piano'), c = canvas.getContext('2d');
   const tl = $('timeline'), tc = tl.getContext('2d');
   let tlBg = null;
 
@@ -128,7 +128,7 @@
     let g = null;
     for (const n of s.notes) {
       if (!S.gate[n.track]) continue;
-      if (!g || n.time - g.time > 0.04) { g = { time: n.time, notes: [] }; S.steps.push(g); }
+      if (!g || n.time - g.time > 0.04) { g = { time: n.time, tick: n.tick, notes: [] }; S.steps.push(g); }
       if (!g.notes.some((x) => x.midi === n.midi)) g.notes.push({ midi: n.midi, track: n.track });
     }
   }
@@ -357,6 +357,7 @@
     $('songname').textContent = name; $('songname').title = name;
     $('drop').hidden = true;
     buildTracks(); buildSheet(); layout(); buildTimelineBg();
+    if (Sheet.ok) { Sheet.setSong(song, S.show); refreshSheetInfo(); }
     document.querySelectorAll('.transport button').forEach((b) => (b.disabled = false));
     $('allTracks').disabled = false;
   }
@@ -384,7 +385,7 @@
         const v = !(S.show[i] && S.snd[i] && S.gate[i]);
         S.show[i] = S.snd[i] = S.gate[i] = v; S.solo = null; row.classList.remove('solo');
         row.querySelectorAll('input[type=checkbox]').forEach((cb) => (cb.checked = v));
-        refreshOff(); buildSteps(); syncStep(); resync();
+        refreshOff(); sheetSync(); buildSteps(); syncStep(); resync();
       };
       for (const el of [row.querySelector('.sw'), row.querySelector('.nm')]) { el.onclick = toggleRow; el.title = 'Click to toggle show, sound and wait for this track'; }
       row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
@@ -392,7 +393,7 @@
       row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
       for (const k of ['show', 'snd', 'gate']) {
         const cb = row.querySelector('[data-k=' + k + ']'); cb.checked = S[k][i];
-        cb.onchange = () => { S[k][i] = cb.checked; S.solo = null; row.classList.remove('solo'); refreshOff(); if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
+        cb.onchange = () => { S[k][i] = cb.checked; S.solo = null; row.classList.remove('solo'); refreshOff(); if (k === 'show') sheetSync(); if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
       }
       box.append(row);
     });
@@ -406,7 +407,7 @@
       if (S.solo === null) S.soloBackup = { show: S.show.slice(), snd: S.snd.slice(), gate: S.gate.slice() };
       S.show = S.show.map((_, j) => j === i); S.snd = S.show.slice(); S.gate = S.show.slice(); S.solo = i;
     }
-    buildTracks(); buildSteps(); syncStep(); resync();
+    buildTracks(); sheetSync(); buildSteps(); syncStep(); resync();
   }
 
   /** Every (non-drum) track back on: show + sound + wait. Drum tracks keep whatever they were set to. */
@@ -414,7 +415,7 @@
     const t = S.song.tracks;
     for (let j = 0; j < t.length; j++) if (!t[j].drums) { S.show[j] = S.snd[j] = S.gate[j] = true; }
     S.solo = null; S.soloBackup = null;
-    buildTracks(); buildSteps(); syncStep(); resync();
+    buildTracks(); sheetSync(); buildSteps(); syncStep(); resync();
   }
 
   function buildSheet() {
@@ -483,10 +484,10 @@
 
   function layout() {
     computeRange();
-    const w = view.clientWidth, h = view.clientHeight, dpr = window.devicePixelRatio || 1;
+    const w = water.clientWidth, h = water.clientHeight, dpr = window.devicePixelRatio || 1;
     if (!w || !h) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    Object.assign(G, { W: w, H: h, dpr, kbH: Math.round(Math.min(190, Math.max(80, h * 0.22))) });
+    Object.assign(G, { W: w, H: h, dpr, kbH: S.viewMode === 'sheet' ? h : Math.round(Math.min(190, Math.max(80, h * 0.22))) });   // sheet-only: the pane is just the keyboard
     let nw = 0; for (let m = G.lo; m <= G.hi; m++) if (!isBlack(m)) nw++;
     const ww = w / nw, bw = ww * 0.6; let wi = 0;
     G.keys = [];
@@ -677,7 +678,66 @@
     if (w !== lastWait) { $('waitstat').textContent = w; lastWait = w; }
   }
 
-  function frame() { update(); updateLights(); draw(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
+  // ───────────────────────── sheet music + view modes ─────────────────────────
+  function sheetSync() { if (Sheet.ok && S.song) { Sheet.setShow(S.show); refreshSheetInfo(); } }
+  function refreshSheetInfo() {
+    const k = Sheet.score && Sheet.score.key; if (!k) return;
+    $('sheetInfo').textContent = 'Key: ' + k.name + (k.minor ? ' (minor?)' : '') + ' · ' + (k.source === 'file' ? 'from file' : k.source === 'manual' ? 'set by you' : 'detected') + ' · hands split at middle C';
+    const sel = $('sheetKey'); sel.options[0].textContent = 'Auto (' + (Sheet.keyOverride === null ? k.name : '…') + ')';
+  }
+  /** Draggable divider between sheet and waterfall (Split mode). The sheet's share of the view height is remembered. */
+  function setSplit(frac, save) {
+    const H = view.clientHeight || 600, min = 130 / H, max = 1 - 170 / H;       // sheet ≥130px, waterfall+keyboard ≥170px
+    S.splitFrac = Math.min(Math.max(min, max), Math.max(Math.min(min, max), frac));
+    view.style.setProperty('--sheet-h', (S.splitFrac * 100).toFixed(2) + '%');
+    if (save) saveKb();
+  }
+  function initSplitHandle() {
+    const h = $('splitHandle');
+    const at = (e) => (e.clientY - view.getBoundingClientRect().top) / view.clientHeight;
+    h.addEventListener('pointerdown', (e) => { h.setPointerCapture(e.pointerId); h.classList.add('drag'); document.body.classList.add('dragging-split'); e.preventDefault(); });
+    h.addEventListener('pointermove', (e) => { if (h.classList.contains('drag')) setSplit(at(e), false); });
+    const end = () => { if (!h.classList.contains('drag')) return; h.classList.remove('drag'); document.body.classList.remove('dragging-split'); saveKb(); };
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+    h.addEventListener('dblclick', () => setSplit(0.46, true));
+    h.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault(); e.stopPropagation();                                  // don't trigger the speed hotkeys
+      setSplit(S.splitFrac + (e.key === 'ArrowUp' ? -0.03 : 0.03), true);
+    });
+    setSplit(S.splitFrac, false);
+  }
+
+  function setView(mode) {
+    S.viewMode = mode; saveKb();
+    view.className = 'view mode-' + mode + (view.classList.contains('dragover') ? ' dragover' : '');
+    document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
+    layout(); Sheet.dirty = true;
+  }
+  function sheetFrame() {
+    const s = S.song; if (!s || S.viewMode === 'water') return;
+    const idx = lastLE(s.measures, S.t), m = s.measures[idx];
+    const frac = Math.min(1, Math.max(0, (S.t - m.time) / Math.max(1e-6, m.end - m.time)));
+    const st = S.wait ? S.steps[S.stepIdx] : null;
+    Sheet.frame({ measure: idx, tick: m.tick + frac * m.len, step: st ? { tick: st.tick, midis: st.notes.map((n) => n.midi) } : null, isHit: (mm) => S.hit.has(pk(mm)) });
+  }
+  function initSheet() {
+    const ok = Sheet.init({ wrap: $('sheetWrap'), host: $('sheetHost'), overlay: $('sheetOverlay'), onSeek: (i) => { if (S.song) seek(S.song.measures[i].time); } });
+    const keyNames = Notation.SF_NAMES, minors = ['Abm', 'Ebm', 'Bbm', 'Fm', 'Cm', 'Gm', 'Dm', 'Am', 'Em', 'Bm', 'F#m', 'C#m', 'G#m', 'D#m', 'A#m'];
+    const sel = $('sheetKey'); sel.innerHTML = '<option value="">Auto</option>';
+    keyNames.forEach((n, i) => sel.append(Object.assign(document.createElement('option'), { value: String(i - 7), textContent: n + ' / ' + minors[i] })));
+    sel.onchange = () => { Sheet.setKey(sel.value === '' ? null : +sel.value); refreshSheetInfo(); };
+    $('sheetGrid').onchange = (e) => { Sheet.setGrid(+e.target.value); refreshSheetInfo(); };
+    new ResizeObserver(() => Sheet.layout($('sheetWrap').clientWidth, $('sheetWrap').clientHeight)).observe($('sheetWrap'));
+    document.querySelectorAll('#viewSeg button').forEach((b) => {
+      b.onclick = () => setView(b.dataset.v);
+      if (!ok && b.dataset.v !== 'water') { b.disabled = true; b.title = 'Sheet music needs the VexFlow library (could not be loaded)'; }
+    });
+    if (!ok) S.viewMode = 'water';
+    setView(S.viewMode);
+  }
+
+  function frame() { update(); updateLights(); draw(); sheetFrame(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
 
   $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
   $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
@@ -730,6 +790,7 @@
       case 'ArrowUp': case '+': case '=': setSpeed(S.speed + 0.05); break;
       case 'ArrowDown': case '-': case '_': setSpeed(S.speed - 0.05); break;
       case 'm': case 'M': toggleSound(); break;
+      case 'v': case 'V': { const o = ['water', 'split', 'sheet']; if (Sheet.ok) setView(o[(o.indexOf(S.viewMode) + 1) % 3]); break; }
       case 'w': case 'W': setWait(!S.wait); break;
       default: h = false;
     }
@@ -745,10 +806,11 @@
   ['dragleave', 'drop'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); view.classList.remove('dragover'); }));
   window.addEventListener('drop', (e) => openFile(e.dataTransfer.files[0]));
 
-  new ResizeObserver(layout).observe(view);
+  new ResizeObserver(layout).observe(water);
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { G, S, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  window.__piano = { G, S, Sheet, setView, setSplit, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  initSheet(); initSplitHandle();
   layout(); frame();
 })();

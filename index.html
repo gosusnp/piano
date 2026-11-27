@@ -38,8 +38,17 @@
 
   <main>
     <section class="stage">
-      <div id="view" class="view">
-        <canvas id="piano"></canvas>
+      <div id="view" class="view mode-water">
+        <div id="sheetPane" class="sheetpane">
+          <div class="sheetbar">
+            <label>Key <select id="sheetKey" title="Key signature (Auto uses the file's key, or detects it)"></select></label>
+            <label>Quantize <select id="sheetGrid" title="Smallest note value used when writing out the notes"><option value="4">8th</option><option value="2" selected>16th</option><option value="1">32nd</option></select></label>
+            <span id="sheetInfo" class="sheetinfo"></span>
+          </div>
+          <div id="sheetWrap" class="sheetwrap"><div id="sheetHost"></div><canvas id="sheetOverlay" title="Click a bar to jump there"></canvas></div>
+        </div>
+        <div id="splitHandle" class="splithandle" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag to resize · double-click to reset · ↑/↓ when focused"></div>
+        <div id="water" class="water"><canvas id="piano"></canvas></div>
         <div id="drop" class="drop"><div><b>Drop a .mid file here</b><br>or use “Open MIDI…” / “Demo song”</div></div>
         <div id="msg" class="msg" hidden></div>
       </div>
@@ -60,7 +69,8 @@
         <select id="speedSel" title="Playback speed presets"><option value="0.25">25%</option><option value="0.4">40%</option><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1.0" selected>100%</option><option value="1.1">110%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2.0">200%</option><option id="speedCustom" value="" hidden></option></select>
       </div>
       <div class="status">
-        <label class="tolbox" title="Notes you play up to this long before a step arrives still count toward it">Early tolerance
+        <span class="seg" id="viewSeg" title="View (V)"><button data-v="water" class="on" title="Falling notes only">Waterfall</button><button data-v="split" title="Sheet music on top, falling notes below">Split</button><button data-v="sheet" title="Sheet music only (keyboard stays)">Sheet</button></span>
+        <label class="tolbox" title="Notes you play up to this long before a step arrives still count toward it">Early
           <select id="tol"><option value="0">Strict</option><option value="0.25">0.25 s</option><option value="0.5">0.5 s</option><option value="1">1 s</option></select>
         </label>
         <output id="waitstat" class="waitstat"></output>
@@ -84,14 +94,17 @@
 
   <footer>
     <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> beat · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd> measure ·
-    <kbd>Home</kbd><kbd>End</kbd> start/end · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>M</kbd> sound · <kbd>W</kbd> wait mode
+    <kbd>Home</kbd><kbd>End</kbd> start/end · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>M</kbd> sound · <kbd>W</kbd> wait mode · <kbd>V</kbd> view
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vexflow/4.2.2/vexflow-min.js"></script>
   <script src="js/midi.js"></script>
   <script src="js/demo.js"></script>
   <script src="js/synth-basic.js"></script>
   <script src="js/synth.js"></script>
+  <script src="js/notation.js"></script>
+  <script src="js/sheet.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

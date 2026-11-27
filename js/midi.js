@@ -39,7 +39,7 @@
     }
     if (!ppq) throw new Error('Invalid MIDI time division.');
 
-    const tempoEv = [], tsEv = [];
+    const tempoEv = [], tsEv = [], keyEv = [];
     const groups = [];                  // {name, ch, notes[], program}
     let maxTick = 0, found = 0;
 
@@ -70,6 +70,7 @@
           do { c = u[p++]; l = l * 128 + (c & 127); } while ((c & 128) && p < end);
           if (type === 0x51 && l === 3) tempoEv.push({ tick, us: (u[p] << 16) | (u[p + 1] << 8) | u[p + 2] });
           else if (type === 0x58 && l >= 2) tsEv.push({ tick, num: u[p], den: Math.pow(2, u[p + 1]) });
+          else if (type === 0x59 && l >= 2) keyEv.push({ tick, sf: (u[p] << 24) >> 24, minor: u[p + 1] === 1 });
           else if (type === 0x03 && !trackName) trackName = latin1(u, p, l).trim();
           p += l;
           if (type === 0x2f) break;
@@ -163,7 +164,7 @@
       const nb = den >= 8 && num % 3 === 0 && num > 3 ? num / 3 : num; // compound meters beat in dotted units
       const bt = mLen / nb;
       const tempo = tempos[Math.max(0, lb(tempos, tick + 1, (x) => x.tick) - 1)];
-      const m = { n: mn++, tick, time: tickToSec(tick), num, den, bpm: tempo.bpm, beatStart: beats.length, beatCount: nb };
+      const m = { n: mn++, tick, len: mLen, time: tickToSec(tick), num, den, bpm: tempo.bpm, beatStart: beats.length, beatCount: nb };
       for (let b = 0; b < nb; b++) beats.push({ time: tickToSec(tick + b * bt), measure: m.n, beat: b + 1 });
       measures.push(m);
       tick += mLen;
@@ -173,7 +174,8 @@
       measures[i].end = i + 1 < measures.length ? measures[i + 1].time : tickToSec(tick);
     }
 
-    return { format, ppq, smpte, tracks, notes, tempos, timeSigs: tsList, measures, beats, duration, minNote, maxNote, maxDur };
+    const keySigs = keyEv.sort((a, b) => a.tick - b.tick);
+    return { format, ppq, smpte, tracks, notes, tempos, timeSigs: tsList, keySigs, measures, beats, duration, minNote, maxNote, maxDur };
   }
 
   function latin1(u, p, l) { let s = ''; for (let i = 0; i < l; i++) s += String.fromCharCode(u[p + i]); return s; }
