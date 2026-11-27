@@ -36,7 +36,7 @@
     </span>
   </header>
 
-  <main>
+  <main id="mainGrid">
     <section class="stage">
       <div id="view" class="view mode-water">
         <div id="sheetPane" class="sheetpane">
@@ -81,12 +81,13 @@
     </section>
 
     <aside>
-      <section class="panel sheetpanel">
-        <h2>Time sheet <label class="follow"><input type="checkbox" id="follow" checked> follow</label></h2>
+      <div class="sidehead"><button id="sideToggle" class="collapse sidebtn" title="Collapse the sidebar (B)" aria-expanded="true">⟩</button></div>
+      <section class="panel sheetpanel" id="panelTimes">
+        <h2><span class="ptitle"><button class="collapse" id="colTimes" aria-expanded="true" title="Collapse / expand">▾</button>Time sheet</span> <label class="follow"><input type="checkbox" id="follow" checked> follow</label></h2>
         <div id="sheet" class="sheet"></div>
       </section>
-      <section class="panel">
-        <h2>Tracks <button id="allTracks" class="mini" title="Show, sound and wait on every track (drum tracks keep their current setting)" disabled>Show all</button></h2>
+      <section class="panel" id="panelTracks">
+        <h2><span class="ptitle"><button class="collapse" id="colTracks" aria-expanded="true" title="Collapse / expand">▾</button>Tracks</span> <button id="allTracks" class="mini" title="Show, sound and wait on every track (drum tracks keep their current setting)" disabled>Show all</button></h2>
         <div id="tracks" class="tracks"></div>
       </section>
     </aside>

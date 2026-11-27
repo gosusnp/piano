@@ -11,7 +11,7 @@
 
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
-    viewMode: 'water', splitFrac: 0.46, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
+    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
@@ -20,8 +20,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)) }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)), colTimes: !!saved.colTimes, colTracks: !!saved.colTracks, sideCollapsed: !!saved.side }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac, colTimes: S.colTimes, colTracks: S.colTracks, side: S.sideCollapsed })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -708,6 +708,36 @@
     setSplit(S.splitFrac, false);
   }
 
+  /** Collapse / expand the side panels. Both collapsed → the sidebar shrinks to a slim rail and the stage gets the width. */
+  function applyPanels(save) {
+    $('panelTimes').classList.toggle('collapsed', S.colTimes);
+    $('panelTracks').classList.toggle('collapsed', S.colTracks);
+    for (const [id, c] of [['colTimes', S.colTimes], ['colTracks', S.colTracks]]) { $(id).textContent = c ? '▸' : '▾'; $(id).setAttribute('aria-expanded', String(!c)); }
+    const rail = S.sideCollapsed || (S.colTimes && S.colTracks);
+    $('mainGrid').classList.toggle('rail', rail);
+    $('sideToggle').textContent = rail ? '⟨' : '⟩'; $('sideToggle').title = rail ? 'Expand the sidebar (B)' : 'Collapse the sidebar (B)'; $('sideToggle').setAttribute('aria-expanded', String(!rail));
+    document.querySelector('aside').classList.toggle('tracks-grow', S.colTimes && !S.colTracks && !S.sideCollapsed);
+    if (!S.colTimes) S.curMeasure = -1;                     // re-centre the time sheet on the current bar when it reappears
+    if (save) saveKb();
+  }
+  function initPanels() {
+    for (const [h, key] of [[$('panelTimes').querySelector('h2'), 'colTimes'], [$('panelTracks').querySelector('h2'), 'colTracks']]) {
+      h.addEventListener('click', (e) => {
+        if (e.target.closest('label, input, #allTracks')) return;                 // the follow box and "Show all" keep their own behaviour
+        if ($('mainGrid').classList.contains('rail')) { S.sideCollapsed = false; S[key] = false; }      // in the rail, a title reopens the sidebar on that panel
+        else S[key] = !S[key];
+        applyPanels(true);
+      });
+    }
+    $('sideToggle').addEventListener('click', toggleSidebar);
+    applyPanels(false);
+  }
+  function toggleSidebar() {
+    if ($('mainGrid').classList.contains('rail')) { S.sideCollapsed = false; if (S.colTimes && S.colTracks) S.colTimes = S.colTracks = false; }
+    else S.sideCollapsed = true;
+    applyPanels(true);
+  }
+
   function setView(mode) {
     S.viewMode = mode; saveKb();
     view.className = 'view mode-' + mode + (view.classList.contains('dragover') ? ' dragover' : '');
@@ -790,6 +820,7 @@
       case 'ArrowUp': case '+': case '=': setSpeed(S.speed + 0.05); break;
       case 'ArrowDown': case '-': case '_': setSpeed(S.speed - 0.05); break;
       case 'm': case 'M': toggleSound(); break;
+      case 'b': case 'B': toggleSidebar(); break;
       case 'v': case 'V': { const o = ['water', 'split', 'sheet']; if (Sheet.ok) setView(o[(o.indexOf(S.viewMode) + 1) % 3]); break; }
       case 'w': case 'W': setWait(!S.wait); break;
       default: h = false;
@@ -810,7 +841,7 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { G, S, Sheet, setView, setSplit, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
-  initSheet(); initSplitHandle();
+  window.__piano = { G, S, Sheet, setView, setSplit, applyPanels, toggleSidebar, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  initSheet(); initSplitHandle(); initPanels();
   layout(); frame();
 })();
