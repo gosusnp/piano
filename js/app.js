@@ -330,6 +330,7 @@
     $('drop').hidden = true;
     buildTracks(); buildSheet(); layout(); buildTimelineBg();
     document.querySelectorAll('.transport button').forEach((b) => (b.disabled = false));
+    $('allTracks').disabled = false;
   }
 
   async function openFile(file) {
@@ -367,6 +368,14 @@
       if (S.solo === null) S.soloBackup = { show: S.show.slice(), snd: S.snd.slice(), gate: S.gate.slice() };
       S.show = S.show.map((_, j) => j === i); S.snd = S.show.slice(); S.gate = S.show.slice(); S.solo = i;
     }
+    buildTracks(); buildSteps(); syncStep(); resync();
+  }
+
+  /** Every (non-drum) track back on: show + sound + wait. Drum tracks keep whatever they were set to. */
+  function showAllTracks() {
+    const t = S.song.tracks;
+    for (let j = 0; j < t.length; j++) if (!t[j].drums) { S.show[j] = S.snd[j] = S.gate[j] = true; }
+    S.solo = null; S.soloBackup = null;
     buildTracks(); buildSteps(); syncStep(); resync();
   }
 
@@ -620,6 +629,7 @@
   $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
   $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
   $('play').onclick = toggle;
+  $('allTracks').onclick = () => { if (S.song) showAllTracks(); };
   $('toStart').onclick = () => { seek(0); S.wrong = 0; S.done = 0; };
   $('prevB').onclick = () => stepBeat(-1); $('nextB').onclick = () => stepBeat(1);
   $('prevM').onclick = () => stepMeasure(-1); $('nextM').onclick = () => stepMeasure(1);
@@ -681,6 +691,6 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { S, place, toggleSolo, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  window.__piano = { S, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
   layout(); frame();
 })();

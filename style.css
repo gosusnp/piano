@@ -94,3 +94,5 @@ kbd { background: #1c2230; border: 1px solid var(--line); border-bottom-width: 2
 .trk .nm { grid-column: 2 / -1; }
 .trk label:first-of-type { grid-column: 2; }
 .trk .only { justify-self: end; }
+
+.mini { padding: 1px 9px; font-size: 11px; text-transform: none; letter-spacing: 0; }
