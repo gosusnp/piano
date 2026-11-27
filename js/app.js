@@ -20,8 +20,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8) }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto' }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -475,7 +475,8 @@
       hi = Math.min(108, Math.floor(s.maxNote / 12) * 12 + 11);
       while (hi - lo < 35) { if (lo > 21) lo = Math.max(21, lo - 12); if (hi - lo < 35 && hi < 108) hi = Math.min(108, hi + 12); if (lo === 21 && hi === 108) break; }
     }
-    if (S.lights && midiOut) { lo = Math.min(lo, Math.max(21, S.kbLow)); hi = Math.max(hi, Math.min(108, S.kbLow + S.kbCount - 1)); }   // always show the keyboard's range
+    if (S.range === 'kb') { lo = Math.max(21, S.kbLow); hi = Math.min(108, S.kbLow + S.kbCount - 1); }     // exactly the controller's calibrated range
+    else if (S.lights && midiOut) { lo = Math.min(lo, Math.max(21, S.kbLow)); hi = Math.max(hi, Math.min(108, S.kbLow + S.kbCount - 1)); }   // other views still include the keyboard's range
     if (isBlack(lo)) lo--; if (isBlack(hi)) hi++;
     G.lo = lo; G.hi = hi;
   }
@@ -691,7 +692,8 @@
   $('zoom').value = S.lookBeats; applyLook();
   $('zoom').oninput = (e) => { S.lookBeats = +e.target.value; applyLook(); saveKb(); };
   $('vol').oninput = (e) => synth.setVolume(+e.target.value);
-  $('range').onchange = (e) => { S.range = e.target.value; layout(); };
+  $('range').value = S.range;
+  $('range').onchange = (e) => { S.range = e.target.value; saveKb(); layout(); };
   $('follow').onchange = (e) => (S.follow = e.target.checked);
   function toggleSound() { S.sound = !S.sound; $('snd').classList.toggle('on', S.sound); resync(); }
   $('snd').onclick = toggleSound;
@@ -747,6 +749,6 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { S, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  window.__piano = { G, S, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
   layout(); frame();
 })();
