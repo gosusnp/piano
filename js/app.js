@@ -11,7 +11,7 @@
 
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
-    sound: true, look: 3.5, range: 'auto', show: [], snd: [], follow: true,
+    sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
@@ -20,8 +20,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8) }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -325,6 +325,13 @@
   const mouseUp = () => { if (mouseKey !== null) noteOff(mouseKey); mouseKey = null; };
   canvas.addEventListener('pointerup', mouseUp); canvas.addEventListener('pointercancel', mouseUp);
 
+  /** Look-ahead is set in beats and converted ONCE per song (typical beat length), so the scroll speed stays constant during playback. */
+  function applyLook() {
+    S.look = Math.min(12, Math.max(1.5, S.lookBeats * S.beatSec));
+    const bars = Math.max(0.5, Math.round((S.lookBeats / S.beatsPerBar) * 2) / 2);
+    $('lookOut').textContent = S.lookBeats + ' beats (' + bars + (bars === 1 ? ' bar' : ' bars') + ', ' + S.look.toFixed(1) + ' s)';
+  }
+
   // ───────────────────────── loading ─────────────────────────
   function toast(text) {
     const m = $('msg'); m.textContent = text; m.hidden = false;
@@ -336,6 +343,11 @@
     try { song = MidiParser.parse(buf); } catch (e) { toast(e.message); return; }
     pause();
     S.song = song; S.t = 0; S.cursor = 0; S.curMeasure = S.curBeat = -1;
+    {
+      const med = (a) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+      const bt = []; for (let i = 0; i + 1 < song.beats.length; i++) { const d = song.beats[i + 1].time - song.beats[i].time; if (d > 0.02) bt.push(d); }
+      S.beatSec = med(bt) || 0.6; S.beatsPerBar = med(song.measures.map((m) => m.beatCount)) || 4; applyLook();
+    }
     lastPos = ''; lastWait = null;
     S.show = song.tracks.map((t) => !t.drums);
     S.snd = S.show.slice();
@@ -676,7 +688,8 @@
   $('slower').onclick = () => setSpeed(S.speed - 0.05); $('faster').onclick = () => setSpeed(S.speed + 0.05);
   $('speed').oninput = (e) => setSpeed(+e.target.value);
   $('speedSel').onchange = (e) => { if (e.target.value !== '') setSpeed(+e.target.value); e.target.blur(); };
-  $('zoom').oninput = (e) => (S.look = +e.target.value);
+  $('zoom').value = S.lookBeats; applyLook();
+  $('zoom').oninput = (e) => { S.lookBeats = +e.target.value; applyLook(); saveKb(); };
   $('vol').oninput = (e) => synth.setVolume(+e.target.value);
   $('range').onchange = (e) => { S.range = e.target.value; layout(); };
   $('follow').onchange = (e) => (S.follow = e.target.checked);
