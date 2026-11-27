@@ -156,6 +156,8 @@
     S.held.delete(m);
     if (S.pedal) S.sustained.add(m); else synth.live(m, 0, false);
   }
+  /** Safety net: forget every held key (window blur, all-notes-off, device change) so nothing can stay red/green. */
+  function releaseAllHeld() { for (const m of [...S.held]) noteOff(m); S.held.clear(); S.sustained.clear(); }
   function pedal(down) {
     S.pedal = down;
     if (!down) { for (const m of S.sustained) if (!S.held.has(m)) synth.live(m, 0, false); S.sustained.clear(); }
@@ -193,15 +195,19 @@
     const sel = $('midiin').value;
     if (sel !== 'all' && e.target.id !== sel) return;
     const [st, d1, d2] = e.data, k = st & 0xf0;
-    const isOn = k === 0x90 && d2 > 0, isOff = k === 0x80 || k === 0x90;
-    if (isOn || isOff) {
-      if (performance.now() - (echo.get(d1) || -1e9) < 60) return;           // our own light messages looping back
-      if (isOn && S.calStep) { calibrateKey(d1); return; }                    // calibration consumes the key press
-      if (isOff && lit.has(d1)) { sendLight(d1, false); sendLight(d1, true); } // releasing a key extinguishes it: relight
-    }
-    if (isOn) noteOn(d1, d2 / 127);
-    else if (isOff) noteOff(d1);
-    else if (k === 0xb0 && d1 === 64) pedal(d2 >= 64);
+    const isOn = k === 0x90 && d2 > 0, isOff = k === 0x80 || (k === 0x90 && d2 === 0);
+    if (isOn) {
+      // the keyboard may echo our light note-ons back at velocity 100 within a few ms: ignore only those
+      const dt = performance.now() - (echo.get(d1) ?? -1e9);
+      if (d2 === 100 && dt > -5 && dt < 60) return;
+      if (S.calStep) { calibrateKey(d1); return; }                            // calibration consumes the key press
+      noteOn(d1, d2 / 127);
+    } else if (isOff) {
+      if (!S.held.has(d1)) return;                                            // stray or echoed note-off: never a real release
+      if (lit.has(d1)) { sendLight(d1, false); sendLight(d1, true); }         // releasing a key extinguishes it: relight
+      noteOff(d1);                                                            // a real release is ALWAYS processed
+    } else if (k === 0xb0 && d1 === 64) pedal(d2 >= 64);
+    else if (k === 0xb0 && (d1 === 123 || d1 === 120)) releaseAllHeld();      // all notes off / all sound off
   }
 
   // ───────────────────────── key lights (MIDI out) ─────────────────────────
@@ -663,7 +669,8 @@
   });
   document.addEventListener('keyup', (e) => { if (e.key === ' ') e.preventDefault(); });
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); releaseAllHeld(); } });
+  window.addEventListener('blur', releaseAllHeld);
 
   // drag & drop
   ['dragenter', 'dragover'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); view.classList.add('dragover'); }));
