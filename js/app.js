@@ -17,11 +17,11 @@
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
     held: new Set(), hit: new Set(), expect: new Set(), expectNotes: new Set(), pedal: false, sustained: new Set(),
     // key lights (MIDI out) + small-keyboard handling
-    lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null,
+    lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -98,8 +98,12 @@
     S.lastPerf = now;
     if (S.waiting) return;                                   // clock frozen until the player hits the notes
     let nt = S.t + dt * S.speed;
-    const st = S.wait ? S.steps[S.stepIdx] : null;
-    if (st && nt >= st.time) { S.t = st.time; startWait(st); return; }
+    let st = S.wait ? S.steps[S.stepIdx] : null;
+    while (st && nt >= st.time) {
+      S.t = st.time; startWait(st);
+      if (S.waiting) return;                                  // clock freezes until the player completes the step
+      st = S.steps[S.stepIdx];                                // played early: pass straight through to the next step
+    }
     S.t = nt;
     if (S.t >= s.duration) { S.t = s.duration; pause(); return; }
     if (!synth.ctx || !S.sound) { while (S.cursor < s.notes.length && s.notes[S.cursor].time < S.t) S.cursor++; return; }
@@ -127,11 +131,19 @@
   }
   function syncStep() {
     S.stepIdx = lb(S.steps, S.t - 1e-6, (x) => x.time);
-    S.waiting = false; S.hit.clear(); S.expect = new Set(); S.expectNotes = new Set();
+    S.waiting = false; S.hit.clear(); S.expect = new Set(); S.expectNotes = new Set(); S.presses = [];
   }
   function startWait(st) {
     S.waiting = true; S.hit.clear();
     S.expect = new Set(st.notes.map((n) => pk(n.midi))); S.expectNotes = new Set(st.notes.map((n) => n.midi));
+    // Early-press credit: notes played up to S.tol song-seconds before the clock reached this step count toward it
+    // (each press is used once, so a repeated note still needs its own press). Covers rushing, chords and sweeps across the freeze.
+    if (S.tol > 0) for (const p of S.presses) {
+      const k = pk(p.m);
+      if (!p.used && S.expect.has(k) && !S.hit.has(k) && st.time - p.Tp <= S.tol) { S.hit.add(k); p.used = true; }
+    }
+    S.presses = S.presses.filter((p) => !p.used && S.t - p.Tp < 2);               // drop used / stale presses
+    checkWait();                                                                  // fully played already → passes without stopping
   }
   function checkWait() {
     if (!S.waiting) return;
@@ -151,6 +163,7 @@
     S.held.add(m); S.sustained.delete(m);
     if (S.sound) { synth.ensure(); synth.live(m, vel, true); }
     if (S.waiting) { const k = pk(m); if (S.expect.has(k)) S.hit.add(k); else S.wrong++; checkWait(); }
+    else if (S.wait && S.song && S.playing && S.tol > 0) S.presses.push({ m, Tp: S.t, used: false });   // early press: remembered for the next step
   }
   function noteOff(m) {
     S.held.delete(m);
@@ -665,6 +678,7 @@
   $('follow').onchange = (e) => (S.follow = e.target.checked);
   function toggleSound() { S.sound = !S.sound; $('snd').classList.toggle('on', S.sound); resync(); }
   $('snd').onclick = toggleSound;
+  $('tol').value = String(S.tol); $('tol').onchange = (e) => { S.tol = +e.target.value; saveKb(); };
   $('wait').onclick = () => setWait(!S.wait);
   $('midibtn').onclick = connectMidi;
   $('flash').onclick = () => { S.flashOnly = !S.flashOnly; $('flash').classList.toggle('on', S.flashOnly); saveKb(); };
