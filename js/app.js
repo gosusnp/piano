@@ -12,7 +12,7 @@
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
     sound: true, look: 3.5, range: 'auto', show: [], snd: [], follow: true,
-    act: new Array(128).fill(null), curMeasure: -1, curBeat: -1,
+    act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
     held: new Set(), hit: new Set(), expect: new Set(), expectNotes: new Set(), pedal: false, sustained: new Set(),
@@ -20,8 +20,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null,
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -189,7 +189,7 @@
     let pick = outs.find((o) => o.id === prevOut) || outs.find((o) => /lumi|roli/i.test(o.name));
     if (pick && !prevOut && /lumi|roli/i.test(pick.name)) { S.lights = true; if (!hadSaved) { S.anyOct = true; toast('LUMI detected — key lights on. Press “Calibrate”, then your lowest and highest keys.'); } }
     out.value = pick ? pick.id : ''; setOut(pick ? pick.id : ''); layout();
-    refreshLow(); $('anyoct').checked = S.anyOct; $('lights').classList.toggle('on', S.lights);
+    refreshLow(); $('anyoct').checked = S.anyOct; $('flash').classList.toggle('on', S.flashOnly); $('lights').classList.toggle('on', S.lights);
   }
   function onMidi(e) {
     const sel = $('midiin').value;
@@ -266,10 +266,10 @@
       const st = S.steps[S.stepIdx];
       if (st) for (const n of st.notes) if (!S.hit.has(pk(n.midi))) shown.add(n.midi);
     } else {
-      const t = S.t, ahead = 0.2 * S.speed;
+      const t = S.t, ahead = 0.2 * S.speed, hold = S.flashOnly ? 0.3 * S.speed : Infinity;   // flash mode: a key is lit only around its strike
       for (let i = lb(s.notes, t - s.maxDur, (n) => n.time); i < s.notes.length; i++) {
         const n = s.notes[i]; if (n.time > t + ahead) break;
-        if (n.end > t && S.show[n.track]) shown.add(n.midi);
+        if (n.end > t && S.show[n.track] && t < n.time + hold) shown.add(n.midi);
       }
     }
     S.folded = new Set();
@@ -463,10 +463,20 @@
     if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
   }
 
+  const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mixRgb = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f));
+  const rgbStr = (a) => 'rgb(' + a.join(',') + ')';
+  /** A struck key flashes bright and settles (~250ms) to a muted tint while the note rings. */
+  function ringTint(col, m) {
+    const c = hexRgb(col), base = isBlack(m) ? [21, 23, 29] : [242, 243, 246];
+    const settled = mixRgb(c, base, 0.45), bright = mixRgb(c, [255, 255, 255], 0.3);
+    return rgbStr(mixRgb(settled, bright, Math.exp(-(S.actAge[m] || 0) / 0.25)));
+  }
+
   function keyColor(m) {
     if (S.waiting && S.expectNotes.has(m) && S.hit.has(pk(m))) return '#5dffa0';          // expected key, played (any octave)
     if (S.held.has(m)) return S.waiting && !S.expect.has(pk(m)) ? '#ff5d6c' : '#5dffa0'; // green = good, red = wrong note
-    return S.act[m];
+    return S.act[m] ? ringTint(S.act[m], m) : null;
   }
 
   function draw() {
@@ -474,7 +484,7 @@
     c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     c.fillStyle = '#0b0d12'; c.fillRect(0, 0, W, H);
     const ph = H - G.kbH, s = S.song, t = S.t;
-    S.act.fill(null);
+    S.act.fill(null); S.actAge.fill(Infinity);
 
     // lane shading for black keys, octave lines at each C
     for (let m = G.lo; m <= G.hi; m++) {
@@ -504,20 +514,24 @@
         if (n.end < t || !S.show[n.track]) continue;
         const k = G.keys[n.midi]; if (!k) continue;
         const col = COLORS[n.track % COLORS.length];
-        const yb = Math.min(ph, ph - (n.time - t) * pps) - 1;
+        const yb0 = ph - (n.time - t) * pps;                   // true start of the note (reaches the hit line when struck)
+        const yb = Math.min(ph, yb0) - 1;
         let yt = ph - (n.end - t) * pps; if (yb - yt < 4) yt = yb - 4;
-        const active = n.time <= t && n.end > t;
-        if (active) S.act[n.midi] = col;
-        const inset = k.black ? 1 : 2;
-        c.globalAlpha = 0.55 + 0.45 * n.vel;
-        c.fillStyle = col; roundRect(k.x + inset, yt, k.w - inset * 2, yb - yt, 4); c.fill();
-        if (active) { c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); }
+        const struck = n.time <= t && n.end > t, age = (t - n.time) / S.speed;
+        if (struck) { S.act[n.midi] = col; if (!(age >= S.actAge[n.midi])) S.actAge[n.midi] = age; }
+        const inset = k.black ? 1 : 2, x = k.x + inset, w = k.w - inset * 2;
+        c.globalAlpha = 0.4 + 0.25 * n.vel;                    // body: dim, so a ringing note reads as "already played"
+        c.fillStyle = col; roundRect(x, yt, w, yb - yt, 4); c.fill();
+        if (!struck) {                                         // attack cap: bright block at the start of every note
+          const capH = Math.min(12, yb - yt);
+          c.globalAlpha = 1; c.fillStyle = rgbStr(mixRgb(hexRgb(col), [255, 255, 255], 0.3)); roundRect(x, yb - capH, w, capH, 4); c.fill();
+        } else if (age < 0.12) { c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 1.5; roundRect(x, yt, w, yb - yt, 4); c.stroke(); }
       }
       c.globalAlpha = 1; c.restore();
     }
 
     // hint: keys the player still has to press
-    if (S.waiting) { const st = S.steps[S.stepIdx]; if (st) for (const n of st.notes) if (!S.hit.has(pk(n.midi)) && !S.act[n.midi]) S.act[n.midi] = COLORS[n.track % COLORS.length]; }
+    if (S.waiting) { const st = S.steps[S.stepIdx]; if (st) for (const n of st.notes) if (!S.hit.has(pk(n.midi)) && !S.act[n.midi]) { S.act[n.midi] = COLORS[n.track % COLORS.length]; S.actAge[n.midi] = 0; } }
 
     // hit line
     c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0, ph - 1, W, 2);
@@ -643,6 +657,7 @@
   $('snd').onclick = toggleSound;
   $('wait').onclick = () => setWait(!S.wait);
   $('midibtn').onclick = connectMidi;
+  $('flash').onclick = () => { S.flashOnly = !S.flashOnly; $('flash').classList.toggle('on', S.flashOnly); saveKb(); };
   $('lights').onclick = () => { S.lights = !S.lights; $('lights').classList.toggle('on', S.lights); if (!S.lights) lightsOff(); layout(); };
   $('midiout').onchange = (e) => { setOut(e.target.value); layout(); };
   $('ltest').onclick = () => { if (!midiOut) return toast('Pick a light output first.'); S.sweepStart = performance.now(); };
