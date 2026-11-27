@@ -17,7 +17,7 @@
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
     held: new Set(), hit: new Set(), expect: new Set(), expectNotes: new Set(), pedal: false, sustained: new Set(),
     // key lights (MIDI out) + small-keyboard handling
-    lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0,
+    lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null,
   };
   let hadSaved = false;
   try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct }); } } catch (e) { /* ignore */ }
@@ -318,7 +318,7 @@
     S.show = song.tracks.map((t) => !t.drums);
     S.snd = S.show.slice();
     if (!S.show.some(Boolean)) { S.show = S.show.map(() => true); S.snd = S.show.slice(); }
-    S.gate = S.show.slice(); S.done = 0; S.wrong = 0;
+    S.gate = S.show.slice(); S.done = 0; S.wrong = 0; S.solo = null; S.soloBackup = null;
     buildSteps(); syncStep();
     $('songname').textContent = name; $('songname').title = name;
     $('drop').hidden = true;
@@ -338,16 +338,30 @@
       const row = document.createElement('div'); row.className = 'trk';
       row.innerHTML = '<span class="sw"></span><span class="nm"></span>' +
         '<label><input type="checkbox" data-k="show"> show</label><label><input type="checkbox" data-k="snd"> sound</label>' +
-        '<label title="This track waits for you in wait mode"><input type="checkbox" data-k="gate"> wait</label>';
+        '<label title="This track waits for you in wait mode"><input type="checkbox" data-k="gate"> wait</label>' +
+        '<button class="only" title="Only this track: show, sound and wait on it, everything else off. Click again to restore.">only</button>';
+      row.classList.toggle('solo', S.solo === i);
+      row.querySelector('.only').onclick = () => toggleSolo(i);
       row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
       row.querySelector('.nm').innerHTML = '';
       row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
       for (const k of ['show', 'snd', 'gate']) {
         const cb = row.querySelector('[data-k=' + k + ']'); cb.checked = S[k][i];
-        cb.onchange = () => { S[k][i] = cb.checked; if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
+        cb.onchange = () => { S[k][i] = cb.checked; S.solo = null; row.classList.remove('solo'); if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
       }
       box.append(row);
     });
+  }
+
+  /** "only": this track on (show + sound + wait), every other track off. Click again to restore the previous settings. */
+  function toggleSolo(i) {
+    if (S.solo === i) {
+      S.show = S.soloBackup.show.slice(); S.snd = S.soloBackup.snd.slice(); S.gate = S.soloBackup.gate.slice(); S.solo = null;
+    } else {
+      if (S.solo === null) S.soloBackup = { show: S.show.slice(), snd: S.snd.slice(), gate: S.gate.slice() };
+      S.show = S.show.map((_, j) => j === i); S.snd = S.show.slice(); S.gate = S.show.slice(); S.solo = i;
+    }
+    buildTracks(); buildSteps(); syncStep(); resync();
   }
 
   function buildSheet() {
@@ -659,6 +673,6 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { S, place, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  window.__piano = { S, place, toggleSolo, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
   layout(); frame();
 })();
