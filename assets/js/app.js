@@ -11,7 +11,7 @@
 
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
-    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
+    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, drawer: false, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
@@ -31,6 +31,8 @@
   }
   const G = { W: 0, H: 0, dpr: 1, kbH: 120, lo: 21, hi: 108, keys: [] };
 
+  const NARROW = window.matchMedia('(max-width: 860px), (max-height: 520px)');
+  let toggleFs = () => {};
   const view = $('view'), water = $('water'), canvas = $('piano'), c = canvas.getContext('2d');
   const tl = $('timeline'), tc = tl.getContext('2d');
   let tlBg = null;
@@ -713,13 +715,35 @@
     $('panelTimes').classList.toggle('collapsed', S.colTimes);
     $('panelTracks').classList.toggle('collapsed', S.colTracks);
     for (const [id, c] of [['colTimes', S.colTimes], ['colTracks', S.colTracks]]) { $(id).textContent = c ? '▸' : '▾'; $(id).setAttribute('aria-expanded', String(!c)); }
-    const rail = S.sideCollapsed || (S.colTimes && S.colTracks);
+    const narrow = NARROW.matches;                                   // on narrow screens the sidebar is a drawer, not a rail
+    const rail = !narrow && (S.sideCollapsed || (S.colTimes && S.colTracks));
     $('mainGrid').classList.toggle('rail', rail);
-    $('sideToggle').textContent = rail ? '⟨' : '⟩'; $('sideToggle').title = rail ? 'Expand the sidebar (B)' : 'Collapse the sidebar (B)'; $('sideToggle').setAttribute('aria-expanded', String(!rail));
+    $('mainGrid').classList.toggle('drawer', narrow && S.drawer);
+    const closed = narrow ? false : rail;
+    $('sideToggle').textContent = closed ? '⟨' : '⟩'; $('sideToggle').title = closed ? 'Expand the sidebar (B)' : narrow ? 'Close (B)' : 'Collapse the sidebar (B)'; $('sideToggle').setAttribute('aria-expanded', String(!closed));
     document.querySelector('aside').classList.toggle('tracks-grow', S.colTimes && !S.colTracks && !S.sideCollapsed);
     if (!S.colTimes) S.curMeasure = -1;                     // re-centre the time sheet on the current bar when it reappears
     if (save) saveKb();
   }
+  // settings popover (narrow screens) and full screen
+  function initChrome() {
+    const bar = $('topbar'), more = $('moreBtn');
+    more.addEventListener('click', () => { const o = bar.classList.toggle('more-open'); more.setAttribute('aria-expanded', String(o)); });
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#hdrMore, #moreBtn')) { bar.classList.remove('more-open'); more.setAttribute('aria-expanded', 'false'); } });
+    const de = document.documentElement, ok = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+    const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const sync = () => { $('fsBtn').textContent = isFs() ? '⤡' : '⛶'; $('fsBtn').title = (isFs() ? 'Exit full screen' : 'Full screen') + ' (F)'; };
+    toggleFs = () => {
+      if (!ok) return;
+      try {
+        const r = isFs() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+        if (r && r.catch) r.catch(() => {});
+      } catch (e) { /* not allowed here */ }
+    };
+    $('fsBtn').hidden = !ok; $('fsBtn').addEventListener('click', toggleFs);
+    document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+  }
+
   function initPanels() {
     for (const [h, key] of [[$('panelTimes').querySelector('h2'), 'colTimes'], [$('panelTracks').querySelector('h2'), 'colTracks']]) {
       h.addEventListener('click', (e) => {
@@ -730,9 +754,13 @@
       });
     }
     $('sideToggle').addEventListener('click', toggleSidebar);
+    $('drawerBtn').addEventListener('click', toggleSidebar);
+    $('scrim').addEventListener('click', () => { S.drawer = false; applyPanels(false); });
+    NARROW.addEventListener('change', () => { S.drawer = false; $('topbar').classList.remove('more-open'); applyPanels(false); });
     applyPanels(false);
   }
   function toggleSidebar() {
+    if (NARROW.matches) { S.drawer = !S.drawer; applyPanels(false); return; }
     if ($('mainGrid').classList.contains('rail')) { S.sideCollapsed = false; if (S.colTimes && S.colTracks) S.colTimes = S.colTracks = false; }
     else S.sideCollapsed = true;
     applyPanels(true);
@@ -821,6 +849,8 @@
       case 'ArrowDown': case '-': case '_': setSpeed(S.speed - 0.05); break;
       case 'm': case 'M': toggleSound(); break;
       case 'b': case 'B': toggleSidebar(); break;
+      case 'f': case 'F': toggleFs(); break;
+      case 'Escape': $('topbar').classList.remove('more-open'); $('moreBtn').setAttribute('aria-expanded', 'false'); if (S.drawer) { S.drawer = false; applyPanels(false); } else h = false; break;
       case 'v': case 'V': { const o = ['water', 'split', 'sheet']; if (Sheet.ok) setView(o[(o.indexOf(S.viewMode) + 1) % 3]); break; }
       case 'w': case 'W': setWait(!S.wait); break;
       default: h = false;
@@ -842,6 +872,6 @@
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
   window.__piano = { G, S, Sheet, setView, setSplit, applyPanels, toggleSidebar, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
-  initSheet(); initSplitHandle(); initPanels();
+  initSheet(); initSplitHandle(); initPanels(); initChrome();
   layout(); frame();
 })();
