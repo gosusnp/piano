@@ -744,6 +744,34 @@
     document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
   }
 
+  // offline cache: register the service worker and offer "Reload" when a new version has been downloaded
+  function initOffline() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!(location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) return;
+    const bar = $('update'); let reloadForUpdate = false;
+    $('updateLater').onclick = () => { bar.hidden = true; };          // dismissing works however the bar appeared
+    const offer = (worker) => {
+      $('updateMsg').textContent = 'A new version is ready.'; bar.hidden = false;
+      $('updateBtn').onclick = () => { reloadForUpdate = true; worker.postMessage('skipWaiting'); };
+    };
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadForUpdate) { location.reload(); return; }
+      if (hadController) {          // another tab accepted the update: this page still runs the old code
+        $('updateMsg').textContent = 'Updated in another tab.'; bar.hidden = false;
+        $('updateBtn').onclick = () => location.reload();
+      }
+    });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing; if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
+      });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });   // an installed app can stay open for days
+    }).catch(() => {});
+  }
+
   function initPanels() {
     for (const [h, key] of [[$('panelTimes').querySelector('h2'), 'colTimes'], [$('panelTracks').querySelector('h2'), 'colTracks']]) {
       h.addEventListener('click', (e) => {
@@ -872,6 +900,6 @@
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
   window.__piano = { G, S, Sheet, setView, setSplit, applyPanels, toggleSidebar, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
-  initSheet(); initSplitHandle(); initPanels(); initChrome();
+  initSheet(); initSplitHandle(); initPanels(); initChrome(); initOffline();
   layout(); frame();
 })();

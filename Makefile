@@ -4,7 +4,7 @@ help:
 	@echo "Available commands:"
 	@echo "  make serve         - Serve the app locally (http://localhost:8000)"
 	@echo "  make check         - Syntax-check the JavaScript"
-	@echo "  make test          - Run the smoke test"
+	@echo "  make test          - Run the smoke and service-worker tests"
 	@echo "  make docker-build  - Build the Docker image"
 	@echo "  make docker-run    - Run the image (http://localhost:8080)"
 
@@ -17,9 +17,11 @@ check:
 
 test:
 	node tests/smoke.js
+	sh tests/stamp.sh
 
+# A fresh version every time, so the offline cache never serves a stale local build
 docker-build:
-	docker build -t piano:latest .
+	docker build --build-arg APP_VERSION=local-$$(date +%s) -t piano:latest .
 
 docker-run: docker-build
 	docker run --rm -p 8080:80 piano:latest

@@ -8,6 +8,11 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0b0d12">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Piano">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -104,6 +109,7 @@
     </aside>
     <div class="scrim" id="scrim"></div>
   </main>
+  <div id="update" class="update" hidden><span id="updateMsg">A new version is ready.</span> <button id="updateBtn" class="primary">Reload</button> <button id="updateLater" aria-label="Dismiss">✕</button></div>
 
   <footer>
     <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> beat · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd> measure ·

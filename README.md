@@ -18,7 +18,7 @@ Open a `.mid` file, or click **Demo song**. Chrome or Edge are needed for MIDI c
 make help          # list commands
 make serve         # serve assets/ locally
 make check         # syntax-check the JavaScript
-make test          # smoke test (MIDI parser + score builder)
+make test          # smoke test (MIDI parser + score builder) and service-worker stamping test
 make docker-build  # build the image
 make docker-run    # run the image on http://localhost:8080
 ```
@@ -27,12 +27,15 @@ make docker-run    # run the image on http://localhost:8080
 
 ```
 ├── assets/                 # the whole app (served as-is)
-│   ├── index.html, style.css, credits.html, favicons
+│   ├── index.html, style.css, credits.html, favicons, icons
+│   ├── manifest.webmanifest, sw.js   # installable + offline (see below)
 │   ├── js/                 # midi.js (parser), notation.js (score builder), sheet.js (VexFlow),
 │   │                       # synth.js (Tone.js piano), app.js (UI + clock), demo.js
 │   ├── vendor/             # Tone.js 14.8.49, VexFlow 3.0.9 (version in the file name)
 │   └── samples/salamander/ # piano samples, CC BY 3.0 (see assets/credits.html)
-├── tests/smoke.js
+├── scripts/stamp-sw.sh     # stamps sw.js with the release version and the file list (run by the Dockerfile)
+├── design/                 # icon sources (SVG); the PNG icons in assets/ are rendered from these
+├── tests/                  # smoke.js, stamp.sh
 ├── Dockerfile              # nginx:alpine + assets
 ├── nginx.conf              # security headers, caching
 └── .github/workflows/ci.yml # check → test build → publish
@@ -47,6 +50,24 @@ a test build on every push and pull request to `main`, and on `main` pushes the 
 Caching: the app's own files have no hash in their names, so nginx makes browsers revalidate them on every load
 (cheap 304s). Only `vendor/` and `samples/` are cached for a year, which is why their names carry versions. If you
 upgrade a vendored library, change its file name.
+
+## Offline and install
+
+The app is installable (Chrome/Edge/Android: "Install app"; iOS: Share → Add to Home Screen) and works offline once opened
+online. `assets/sw.js` is a service worker with two caches:
+
+- `piano-static`: `vendor/` and `samples/` (their file names carry versions and never change), kept across releases so a
+  deploy does not re-download the piano samples.
+- `piano-app-<version>`: everything else, replaced as a unit on each release.
+
+At image build time `scripts/stamp-sw.sh` writes the release version (the commit SHA, passed as the `APP_VERSION` build arg)
+and the list of every file in `assets/` into `sw.js`, so a new file is precached automatically. When a new version has
+downloaded, the page shows "A new version is ready. Reload" (it never swaps code mid-song). Served from source
+(`make serve`) the placeholders stay in place and the worker does nothing, so local development is never cached.
+`tests/stamp.sh` checks that the worker precaches everything the page references and that the page has no external
+references (they would break offline use and the CSP).
+
+If you ever change a file under `vendor/` or `samples/`, give it a new name: those are cached for a year.
 
 ## License
 
