@@ -71,12 +71,12 @@
     if (S.t >= s.duration - 0.01) S.t = 0;
     S.playing = true; S.lastPerf = performance.now();
     resync();
-    $('play').textContent = '⏸ Pause';
+    $('play').innerHTML = '⏸<span class="lbl-sm"> Pause</span>';
   }
   function pause() {
     if (!S.playing) return;
     S.playing = false; synth.stopAll();
-    $('play').textContent = '▶ Play';
+    $('play').innerHTML = '▶<span class="lbl-sm"> Play</span>';
   }
   const toggle = () => (S.playing ? pause() : play());
 
@@ -478,7 +478,7 @@
       for (const x of holder.children) x.classList.toggle('cur', +x.dataset.b === bi);
       S.curBeat = bi;
       const b = s.beats[bi], m = s.measures[S.curMeasure];
-      $('where').textContent = 'Bar ' + b.measure + ' · beat ' + b.beat + ' · ' + (m.bpm ? '♩=' + Math.round(m.bpm * S.speed) + ' · ' : '') + m.num + '/' + m.den;
+      $('where').innerHTML = 'Bar ' + b.measure + ' · beat ' + b.beat + '<span class="wh-more"> · ' + (m.bpm ? '♩=' + Math.round(m.bpm * S.speed) + ' · ' : '') + m.num + '/' + m.den + '</span>';   // numbers only; the tail is hidden on narrow screens
     }
   }
 
@@ -502,7 +502,12 @@
     const w = water.clientWidth, h = water.clientHeight, dpr = window.devicePixelRatio || 1;
     if (!w || !h) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    Object.assign(G, { W: w, H: h, dpr, kbH: S.viewMode === 'sheet' ? h : Math.round(Math.min(190, Math.max(80, h * 0.22))) });   // sheet-only: the pane is just the keyboard
+    // The keyboard is sized from the whole view (which is the same in every view mode), not from the pane it sits in, so it keeps
+    // one size across Waterfall / Split / Sheet. In Sheet mode the pane is exactly this tall (CSS var --kb-h).
+    let kb = Math.round(Math.min(143, Math.max(60, view.clientHeight * 0.165)));          // a quarter shorter than the original 0.22 / 80 / 190
+    view.style.setProperty('--kb-h', kb + 'px');
+    kb = S.viewMode === 'sheet' ? Math.min(kb, h) : Math.min(kb, Math.max(40, h - 24));   // never taller than its pane, whatever the view
+    Object.assign(G, { W: w, H: h, dpr, kbH: kb });
     let nw = 0; for (let m = G.lo; m <= G.hi; m++) if (!isBlack(m)) nw++;
     const ww = w / nw, bw = ww * 0.6; let wi = 0;
     G.keys = [];
@@ -689,8 +694,13 @@
     const p = fmt(S.t) + ' / ' + fmt(s.duration);
     if (p !== lastPos) { $('pos').textContent = p; lastPos = p; }
     updateSheet();
-    const w = S.wait ? 'Step ' + Math.min(S.stepIdx + 1, S.steps.length) + '/' + S.steps.length + ' · ' + S.wrong + ' wrong' : '';
-    if (w !== lastWait) { $('waitstat').textContent = w; lastWait = w; }
+    const step = Math.min(S.stepIdx + 1, S.steps.length) + '/' + S.steps.length;
+    const w = S.wait ? 'Step ' + step + ' · ' + S.wrong + ' wrong' : '';
+    if (w !== lastWait) {
+      $('waitstat').textContent = w; lastWait = w;
+      $('waitCount').textContent = S.wait ? ' ' + step : '';                      // phones show the step count inside the Wait button
+      $('wait').title = 'Wait for me (W): the clock only advances as you play the notes' + (S.wait ? ' · ' + S.wrong + ' wrong notes' : '');
+    }
   }
 
   // ───────────────────────── sheet music + view modes ─────────────────────────
@@ -702,7 +712,7 @@
   }
   /** Draggable divider between sheet and waterfall (Split mode). The sheet's share of the view height is remembered. */
   function setSplit(frac, save) {
-    const H = view.clientHeight || 600, min = 130 / H, max = 1 - 170 / H;       // sheet ≥130px, waterfall+keyboard ≥170px
+    const H = view.clientHeight || 600, min = 130 / H, max = 1 - ((G.kbH || 120) + 90) / H;   // sheet ≥130px; the lower pane keeps the full keyboard plus ≥90px of notes
     S.splitFrac = Math.min(Math.max(min, max), Math.max(Math.min(min, max), frac));
     view.style.setProperty('--sheet-h', (S.splitFrac * 100).toFixed(2) + '%');
     if (save) saveKb();
@@ -946,6 +956,7 @@
   window.addEventListener('drop', (e) => openFile(e.dataTransfer.files[0]));
 
   new ResizeObserver(layout).observe(water);
+  new ResizeObserver(layout).observe(view);          // the keyboard's size follows the view, which can change while the pane does not (Sheet mode)
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));

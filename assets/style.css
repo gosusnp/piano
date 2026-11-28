@@ -11,7 +11,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .bar h1 { font-size: 16px; margin: 0 6px 0 0; }
 .bar label { color: var(--dim); display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.songname { color: var(--dim); max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songname { color: var(--dim); flex: 0 1 auto; min-width: 12ch; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* natural width: other controls wrap down before the name is cut; "…" only if it alone is wider than the row */
 .spacer { flex: 1; }
 
 button, .btn, select { touch-action: manipulation; font: inherit; color: var(--text); background: #1c2230; border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; cursor: pointer; }
@@ -111,7 +111,7 @@ kbd { background: #1c2230; border: 1px solid var(--line); border-bottom-width: 2
 .sheetpane { display: none; flex-direction: column; min-height: 0; background: #f5f1e8; color: #2a2a2a; }
 .mode-split .sheetpane { display: flex; flex: 0 0 var(--sheet-h, 46%); }
 .mode-sheet .sheetpane { display: flex; flex: 1; }
-.mode-sheet .water { flex: 0 0 120px; }
+.mode-sheet .water { flex: 0 0 var(--kb-h, 120px); }
 .sheetbar { display: flex; align-items: center; gap: 14px; padding: 4px 10px; background: #e9e3d6; border-bottom: 1px solid #d6cfbf; font-size: 12px; color: #5a5548; }
 .sheetbar label { display: flex; gap: 6px; align-items: center; }
 .sheetbar select { background: #fffdf8; color: #2a2a2a; border-color: #c9c1ae; padding: 1px 6px; font-size: 12px; }
@@ -206,6 +206,42 @@ footer a { color: var(--accent); }
   .timeline-wrap { height: 44px; }
   .sheetinfo { display: none; }
 }
+/* status readouts. The view switch and the wait counter travel together (.st-left). */
+.st-left { display: flex; align-items: center; gap: 14px; }
+
+/* roomy screens (desktop, iPad): view switch on the left, the TIME CENTRED, bar info on the right */
+@container stage (min-width: 820px) {
+  .status { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 14px; }
+  .status .spacer { display: none; }
+  .status .pos { justify-self: center; text-align: center; }
+  .status .where { justify-self: end; }
+}
+
+.controls { display: contents; }
+.wc { display: none; }
+@media (max-width: 860px), (max-height: 520px) {
+  .transport button { padding: 5px 8px; }
+  .seg button { padding: 2px 7px; }
+}
+/* phones and short screens: the play buttons, wait + speed, and the status readouts flow together as three rows,
+   with the time and the bar info pushed to the RIGHT end of their rows */
+@media (max-width: 819px), (max-height: 520px) {
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 5px 8px; background: var(--panel); border-top: 1px solid var(--line); }
+  .controls .transport, .controls .status, .controls .st-left { display: contents; }
+  .transport .sep, .status .spacer, .status .waitstat { display: none; }
+  .wc { display: inline; font-variant-numeric: tabular-nums; }
+  /* .controls in front: these must beat the fixed desktop widths set further down the file */
+  .controls .status .pos, .controls .status .where { font-size: 12px; margin-left: auto; text-align: right; }
+  .controls .status .pos { width: 13ch; }
+  /* row order: [play buttons + wait] / [speed + time] / [view switch + bar] */
+  .controls .status .seg { order: 2; }
+  .controls .status .where { order: 3; }
+  #wait { min-width: 88px; }                      /* room for "Wait 999/999": the counter never resizes the button */
+}
+#wait { font-weight: 600; }                      /* same weight on and off, so toggling wait mode never changes its width */
+@container stage (max-width: 520px) { .wh-more { display: none; } .controls .status .where { width: 15ch; } }   /* tail hidden → the short text gets the short box */
+@container stage (max-width: 400px) { .lbl-sm { display: none; } .transport button.primary { min-width: 0; padding: 5px 12px; } }   /* very narrow: Play is just the icon */
+
 /* phones: a compact header (the tab already shows the title) */
 @media (max-width: 480px) {
   .bar h1, .bar .lbl { display: none; }

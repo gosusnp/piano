@@ -35,6 +35,7 @@
     <button id="snd" class="btn toggle on" title="Toggle sound (M)">Sound</button>
     <button id="wake" class="tgl on" title="Keep the screen on while you play or practise" hidden>Stay awake</button>
     <span id="audiostat" class="audiostat"></span>
+    <label class="tolbox" title="Notes you play up to this long before a step arrives still count toward it">Early <select id="tol"><option value="0">Strict</option><option value="0.25">0.25 s</option><option value="0.5">0.5 s</option><option value="1">1 s</option></select> </label>
     <button id="midibtn" class="btn" title="Connect a MIDI keyboard (Chrome/Edge)">🎹 Connect MIDI</button>
     <select id="midiin" hidden></select>
     <span id="midistat" class="audiostat"></span>
@@ -68,15 +69,16 @@
         <div id="msg" class="msg" hidden></div>
       </div>
       <div class="timeline-wrap"><canvas id="timeline" title="Click or drag to seek"></canvas></div>
+      <div class="controls">
       <div class="transport">
         <button id="toStart" title="Back to the beginning (Home)">|◀<span class="lbl"> Start</span></button>
         <button id="prevM" title="Previous measure (Shift+←, PageUp)">⏮<span class="lbl"> Measure</span></button>
         <button id="prevB" title="Back one beat (←)">◀<span class="lbl"> Beat</span></button>
-        <button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
+        <button id="play" class="primary" title="Play / pause (Space)">▶<span class="lbl-sm"> Play</span></button>
         <button id="nextB" title="Forward one beat (→)"><span class="lbl">Beat </span>▶</button>
         <button id="nextM" title="Next measure (Shift+→, PageDown)"><span class="lbl">Measure </span>⏭</button>
         <span class="sep"></span>
-        <button id="wait" class="tgl" title="Wait for me (W): the clock only advances as you play the notes">Wait for me</button>
+        <button id="wait" class="tgl" title="Wait for me (W): the clock only advances as you play the notes">Wait<span class="lbl"> for me</span><span class="wc" id="waitCount"></span></button>
         <span class="sep"></span>
         <span class="speedgroup">
         <button id="slower" title="Slower (↓ or -)">−</button>
@@ -86,14 +88,14 @@
         </span>
       </div>
       <div class="status">
+        <div class="st-left">
         <span class="seg" id="viewSeg" title="View (V)"><button data-v="water" class="on" title="Falling notes only">Waterfall</button><button data-v="split" title="Sheet music on top, falling notes below">Split</button><button data-v="sheet" title="Sheet music only (keyboard stays)">Sheet</button></span>
-        <label class="tolbox" title="Notes you play up to this long before a step arrives still count toward it">Early
-          <select id="tol"><option value="0">Strict</option><option value="0.25">0.25 s</option><option value="0.5">0.5 s</option><option value="1">1 s</option></select>
-        </label>
         <output id="waitstat" class="waitstat"></output>
+        </div>
         <span class="spacer"></span>
         <output id="pos" class="pos">0:00.0 / 0:00.0</output>
-        <output id="where" class="where">Bar – · beat – · ♩=– · –/–</output>
+        <output id="where" class="where">Bar – · beat –<span class="wh-more"> · ♩=– · –/–</span></output>
+      </div>
       </div>
     </section>
 
