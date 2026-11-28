@@ -689,7 +689,7 @@
     const p = fmt(S.t) + ' / ' + fmt(s.duration);
     if (p !== lastPos) { $('pos').textContent = p; lastPos = p; }
     updateSheet();
-    const w = S.wait ? 'Step ' + Math.min(S.stepIdx + 1, S.steps.length) + '/' + S.steps.length + ' · ' + S.wrong + ' wrong' + (S.waiting ? ' · your turn' : '') : '';
+    const w = S.wait ? 'Step ' + Math.min(S.stepIdx + 1, S.steps.length) + '/' + S.steps.length + ' · ' + S.wrong + ' wrong' : '';
     if (w !== lastWait) { $('waitstat').textContent = w; lastWait = w; }
   }
 
