@@ -47,7 +47,7 @@ button:focus-visible, .btn:focus-within, select:focus-visible, input:focus-visib
 button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; min-width: 92px; }
 button.primary:hover { filter: brightness(1.1); }
 /* selected / on: the same tinted look for every toggle, chip and segment */
-.tgl.on, .beats button.cur, .seg button.on, .trk.solo .only { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tgl.on, .beats button.cur, .seg button.on, .trk.solo .only, .tbtns .iconbtn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .iconbtn { width: var(--ctl-h); padding: 0; font-size: var(--fs-lg); }
 .toggle:not(.on) { opacity: .55; text-decoration: line-through; }
 input[type=range] { accent-color: var(--accent); }
@@ -92,11 +92,12 @@ aside { display: flex; flex-direction: column; border-left: 1px solid var(--line
 .row.active .beats { display: flex; }
 
 .tracks { display: flex; flex-direction: column; gap: var(--gap); max-height: 220px; overflow-y: auto; }
-.trk { display: grid; grid-template-columns: 12px auto auto auto 1fr; row-gap: var(--sp-1); padding: var(--sp-1); gap: var(--gap); align-items: center; }
+.trk { display: flex; align-items: center; gap: var(--gap); padding: var(--sp-1); }
 .trk .sw { width: 12px; height: 12px; border-radius: 3px; }
-.trk .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trk .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trk .sw { flex: none; }
+.tbtns { display: flex; gap: var(--gap); flex: none; }
 .trk .nm small { color: var(--dim); }
-.trk label { color: var(--dim); font-size: var(--fs-sm); display: flex; gap: var(--sp-1); align-items: center; }
 
 footer { padding: var(--sp-1) var(--pad-x); color: var(--dim); font-size: var(--fs-sm); border-top: 1px solid var(--line); }
 kbd { background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r); padding: 0 var(--sp-1); font: var(--fs-sm) ui-monospace, monospace; color: var(--text); }
@@ -110,9 +111,6 @@ kbd { background: var(--surface); border: 1px solid var(--line); border-bottom-w
 
 .trk.solo { background: var(--row-active); border-radius: var(--r); }
 
-.trk .nm { grid-column: 2 / -1; }
-.trk label:first-of-type { grid-column: 2; }
-.trk .only { justify-self: end; }
 
 .mini { text-transform: none; letter-spacing: 0; }
 

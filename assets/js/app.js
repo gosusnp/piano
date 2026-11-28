@@ -3,6 +3,8 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const COLORS = Theme.tracks, OK = Theme.ok, BAD = Theme.bad, WARN = Theme.warn;
+  const SPK_ON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>', SPK_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>', EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 20L20 4"/></svg>';
   const BLACK = [1, 3, 6, 8, 10];
   const isBlack = (m) => BLACK.includes(m % 12);
   const lb = (arr, v, get) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (get(arr[m]) < v) lo = m + 1; else hi = m; } return lo; };
@@ -14,7 +16,7 @@
     viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, drawer: false, wake: true, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
-    wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
+    wait: false, steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
     held: new Set(), hit: new Set(), expect: new Set(), expectNotes: new Set(), pedal: false, sustained: new Set(),
     // key lights (MIDI out) + small-keyboard handling
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
@@ -38,7 +40,7 @@
   let tlBg = null;
 
   // ───────────────────────── transport / clock ─────────────────────────
-  function sndOn(n) { return S.sound && S.snd[n.track] && !(S.wait && S.gate[n.track]); } // in wait mode the player supplies gated tracks
+  function sndOn(n) { return S.sound && S.snd[n.track] && !(S.wait && S.show[n.track]); } // in wait mode the player supplies the shown tracks
 
   /** Re-anchor audio to S.t: silence everything, rewind the schedule cursor, re-trigger notes held across t. */
   function resync() {
@@ -129,12 +131,12 @@
   }
 
   // ───────────────────────── wait mode ─────────────────────────
-  /** Steps = groups of gated-track notes starting within 40ms of each other. */
+  /** Steps = groups of shown-track notes starting within 40ms of each other (wait mode follows what is shown). */
   function buildSteps() {
     const s = S.song; S.steps = []; if (!s) return;
     let g = null;
     for (const n of s.notes) {
-      if (!S.gate[n.track]) continue;
+      if (!S.show[n.track]) continue;
       if (!g || n.time - g.time > 0.04) { g = { time: n.time, tick: n.tick, notes: [] }; S.steps.push(g); }
       if (!g.notes.some((x) => x.midi === n.midi)) g.notes.push({ midi: n.midi, track: n.track });
     }
@@ -367,7 +369,7 @@
     S.show = song.tracks.map((t) => !t.drums);
     S.snd = S.show.slice();
     if (!S.show.some(Boolean)) { S.show = S.show.map(() => true); S.snd = S.show.slice(); }
-    S.gate = S.show.slice(); S.done = 0; S.wrong = 0; S.solo = null; S.soloBackup = null;
+    S.done = 0; S.wrong = 0; S.solo = null; S.soloBackup = null;
     buildSteps(); syncStep();
     $('songname').textContent = name; $('songname').title = name;
     $('drop').hidden = true;
@@ -387,48 +389,49 @@
     const box = $('tracks'); box.innerHTML = '';
     S.song.tracks.forEach((t, i) => {
       const row = document.createElement('div'); row.className = 'trk';
-      row.innerHTML = '<span class="sw"></span><span class="nm"></span>' +
-        '<label><input type="checkbox" data-k="show"> show</label><label><input type="checkbox" data-k="snd"> sound</label>' +
-        '<label title="This track waits for you in wait mode"><input type="checkbox" data-k="gate"> wait</label>' +
-        '<button class="only" title="Only this track: show, sound and wait on it, everything else off. Click again to restore.">only</button>';
-      row.classList.toggle('solo', S.solo === i);
-      const refreshOff = () => row.classList.toggle('off', !S.show[i] && !S.snd[i] && !S.gate[i]);
-      refreshOff();
-      row.querySelector('.only').onclick = () => toggleSolo(i);
-      // clicking the title toggles the whole row: all three on, or (if all were on) all three off
-      const toggleRow = () => {
-        const v = !(S.show[i] && S.snd[i] && S.gate[i]);
-        S.show[i] = S.snd[i] = S.gate[i] = v; S.solo = null; row.classList.remove('solo');
-        row.querySelectorAll('input[type=checkbox]').forEach((cb) => (cb.checked = v));
-        refreshOff(); sheetSync(); buildSteps(); syncStep(); resync();
-      };
-      for (const el of [row.querySelector('.sw'), row.querySelector('.nm')]) { el.onclick = toggleRow; el.title = 'Click to toggle show, sound and wait for this track'; }
-      row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
-      row.querySelector('.nm').innerHTML = '';
-      row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
-      for (const k of ['show', 'snd', 'gate']) {
-        const cb = row.querySelector('[data-k=' + k + ']'); cb.checked = S[k][i];
-        cb.onchange = () => { S[k][i] = cb.checked; S.solo = null; row.classList.remove('solo'); refreshOff(); if (k === 'show') sheetSync(); if (k === 'gate') { buildSteps(); syncStep(); } if (k !== 'show') resync(); };
+      row.innerHTML = '<span class="sw"></span><span class="nm"></span><span class="tbtns"></span>';
+      const btns = row.querySelector('.tbtns');
+      const refreshOff = () => row.classList.toggle('off', !S.show[i] && !S.snd[i]);
+      const tgl = { show: { on: EYE, off: EYE_OFF, label: 'Show on the keyboard and sheet (wait mode waits for shown tracks)' }, snd: { on: SPK_ON, off: SPK_OFF, label: 'Play this track\'s sound' } };
+      const paint = () => { for (const k of ['show', 'snd']) { const b = tgl[k].btn, v = S[k][i]; b.classList.toggle('on', v); b.innerHTML = v ? tgl[k].on : tgl[k].off; b.setAttribute('aria-pressed', String(v)); } refreshOff(); };
+      for (const k of ['show', 'snd']) {
+        const b = tgl[k].btn = document.createElement('button'); b.className = 'iconbtn'; b.title = tgl[k].label; b.setAttribute('aria-label', tgl[k].label);
+        b.onclick = () => { S[k][i] = !S[k][i]; S.solo = null; row.classList.remove('solo'); paint(); if (k === 'show') { sheetSync(); buildSteps(); syncStep(); } resync(); };
+        btns.append(b);
       }
+      const only = document.createElement('button'); only.className = 'only'; only.textContent = 'only';
+      only.title = 'Only this track: show and sound it, everything else off. Click again to restore.'; only.onclick = () => toggleSolo(i);
+      btns.append(only);
+      row.classList.toggle('solo', S.solo === i);
+      paint();
+      // clicking the title toggles the whole row: show and sound on, or (if both were on) both off
+      const toggleRow = () => {
+        const v = !(S.show[i] && S.snd[i]);
+        S.show[i] = S.snd[i] = v; S.solo = null; row.classList.remove('solo');
+        paint(); sheetSync(); buildSteps(); syncStep(); resync();
+      };
+      for (const el of [row.querySelector('.sw'), row.querySelector('.nm')]) { el.onclick = toggleRow; el.title = 'Click to toggle show and sound for this track'; }
+      row.querySelector('.sw').style.background = COLORS[i % COLORS.length];
+      row.querySelector('.nm').append(t.name + ' ', Object.assign(document.createElement('small'), { textContent: t.noteCount + ' notes' + (t.drums ? ' · drums' : '') }));
       box.append(row);
     });
   }
 
-  /** "only": this track on (show + sound + wait), every other track off. Click again to restore the previous settings. */
+  /** "only": this track on (show + sound), every other track off. Click again to restore the previous settings. */
   function toggleSolo(i) {
     if (S.solo === i) {
-      S.show = S.soloBackup.show.slice(); S.snd = S.soloBackup.snd.slice(); S.gate = S.soloBackup.gate.slice(); S.solo = null;
+      S.show = S.soloBackup.show.slice(); S.snd = S.soloBackup.snd.slice(); S.solo = null;
     } else {
-      if (S.solo === null) S.soloBackup = { show: S.show.slice(), snd: S.snd.slice(), gate: S.gate.slice() };
-      S.show = S.show.map((_, j) => j === i); S.snd = S.show.slice(); S.gate = S.show.slice(); S.solo = i;
+      if (S.solo === null) S.soloBackup = { show: S.show.slice(), snd: S.snd.slice() };
+      S.show = S.show.map((_, j) => j === i); S.snd = S.show.slice(); S.solo = i;
     }
     buildTracks(); sheetSync(); buildSteps(); syncStep(); resync();
   }
 
-  /** Every (non-drum) track back on: show + sound + wait. Drum tracks keep whatever they were set to. */
+  /** Every (non-drum) track back on: show + sound. Drum tracks keep whatever they were set to. */
   function showAllTracks() {
     const t = S.song.tracks;
-    for (let j = 0; j < t.length; j++) if (!t[j].drums) { S.show[j] = S.snd[j] = S.gate[j] = true; }
+    for (let j = 0; j < t.length; j++) if (!t[j].drums) { S.show[j] = S.snd[j] = true; }
     S.solo = null; S.soloBackup = null;
     buildTracks(); sheetSync(); buildSteps(); syncStep(); resync();
   }
@@ -901,7 +904,6 @@
   $('range').value = S.range;
   $('range').onchange = (e) => { S.range = e.target.value; saveKb(); layout(); };
   $('follow').onchange = (e) => (S.follow = e.target.checked);
-  const SPK_ON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>', SPK_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
   function toggleSound() { S.sound = !S.sound; showSound(); resync(); }
   function showSound() { const b = $('snd'); b.innerHTML = S.sound ? SPK_ON : SPK_OFF; $('vol').disabled = !S.sound; b.classList.toggle('muted', !S.sound); b.title = (S.sound ? 'Mute' : 'Unmute') + ' (M)'; b.setAttribute('aria-label', b.title); }
   $('snd').onclick = toggleSound;
