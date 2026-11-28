@@ -58,13 +58,12 @@ One size for all buttons, dropdowns, icon buttons and segments. No "small" varia
 ## Layout
 
 - `body` is a grid: header · main · footer, `100dvh`, never scrolls.
-- Header, transport, status row share `--pad-x`, `--pad-y`, `--gap`, so left and right edges line up.
+- Header and the bottom control bar share `--pad-x`, `--pad-y`, `--gap`, so left and right edges line up.
 - Header holds Open, Demo, song name, volume (mute icon + slider), ⚙, ⛶. Everything else is in the ⚙ popover: one item per line, label left, control right.
-- Compact layout: `(max-width: 860px), (max-height: 520px)`. Keep in sync with `NARROW` in `assets/js/app.js`.
-  - Sidebar becomes a drawer; ⚙ popover is full width.
-  - Transport and status flow into three rows below 820 px (`(max-width: 819px)`); time and bar info right-aligned.
-- Stage ≥ 820 px (container query on `.stage`): status row is 3 columns; time centred.
-- Status readouts have fixed widths so changing text never moves neighbours.
+- Bottom bar (`.controls`) is one row: transport, Wait (with the step counter), speed, then the view icons and the time at the right end. The bar/beat/tempo text is the tooltip on the time.
+  - Stage ≤ 1240 px (container query on `.stage`): button labels collapse to icons.
+  - Stage ≤ 900 px: the speed slider and separators go; −/+ and the preset list remain. The row wraps to a second row only when it must (phones, ~780 px stage).
+- Compact layout: `(max-width: 860px), (max-height: 520px)`. Keep in sync with `NARROW` in `assets/js/app.js`. The sidebar becomes a drawer; the ⚙ popover is full width.
 
 ## Adding UI
 

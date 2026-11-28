@@ -64,15 +64,12 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0
 .timeline-wrap { height: 58px; border-top: 1px solid var(--line); background: var(--panel); }
 #timeline { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
 
-.transport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); padding: var(--pad-y) var(--pad-x); background: var(--panel); border-top: 1px solid var(--line); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap); padding: var(--pad-y) var(--pad-x); background: var(--panel); border-top: 1px solid var(--line); }
+.transport { display: contents; }
 .transport .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
 .transport input[type=range] { width: 78px; }
 #speedSel { width: 84px; font-variant-numeric: tabular-nums; }
-.status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--pad-x); min-height: 30px; padding: 3px var(--pad-x); background: var(--panel); white-space: nowrap; }
-.status output { font-variant-numeric: tabular-nums; }
-.waitstat { color: var(--dim); font-size: var(--fs-sm); min-width: 32ch; }
-.pos { min-width: 15ch; text-align: right; }
-.where { color: var(--dim); min-width: 34ch; text-align: right; }
+.pos { flex: none; width: 15ch; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 aside { display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
 .panel { padding: var(--pad-y) var(--pad-x); border-bottom: 1px solid var(--line); }
@@ -117,7 +114,6 @@ kbd { background: var(--surface); border: 1px solid var(--line); border-bottom-w
 .trk.off .nm { opacity: .5; }
 
 .tolbox { display: flex; align-items: center; gap: var(--gap); color: var(--dim); font-size: var(--fs-sm); }
-.waitstat { min-width: 28ch; }
 
 .lookout { display: inline-block; min-width: 26ch; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -143,8 +139,6 @@ kbd { background: var(--surface); border: 1px solid var(--line); border-bottom-w
 .seg button { border: 0; border-radius: 0; height: calc(var(--ctl-h) - 2px); }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { box-shadow: inset 0 0 0 1px var(--accent); }
-.waitstat { min-width: 18ch; }
-.where { min-width: 30ch; }
 
 .seg { flex: none; }
 .tolbox { flex: none; }
@@ -186,8 +180,9 @@ main.rail { grid-template-columns: minmax(0, 1fr) 40px; }
 /* transport: the speed controls always move as one unit, and labels collapse to icons when the stage is narrow */
 .stage { container-type: inline-size; container-name: stage; }
 .speedgroup { display: inline-flex; align-items: center; gap: var(--gap); flex: none; }
-@container stage (max-width: 950px) {
+@container stage (max-width: 1240px) {   /* below this the labelled buttons no longer share one row with the view icons and the time */
   .transport .lbl { display: none; }
+  .transport #wait { min-width: 88px; }
   .transport button { padding: 0 10px; }
   .transport .sep { margin: 0 2px; }
 }
@@ -196,7 +191,6 @@ main.rail { grid-template-columns: minmax(0, 1fr) 40px; }
   #wait { padding: 0 8px; }
 }
 
-@container stage (max-width: 860px) { .waitstat { min-width: 0; } .where { min-width: 0; } .status .spacer { display: none; } .pos { min-width: 0; } }
 
 footer a { color: var(--accent); }
 
@@ -245,41 +239,19 @@ footer a { color: var(--accent); }
   .timeline-wrap { height: 44px; }
   .sheetinfo { display: none; }
 }
-/* status readouts. The view switch and the wait counter travel together (.st-left). */
-.st-left { display: flex; align-items: center; gap: var(--pad-x); }
-
-/* roomy screens (desktop, iPad): view switch on the left, the TIME CENTRED, bar info on the right */
-@container stage (min-width: 820px) {
-  .status { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: var(--pad-x); }
-  .status .spacer { display: none; }
-  .status .pos { justify-self: center; text-align: center; }
-  .status .where { justify-self: end; }
-}
-
-.controls { display: contents; }
-.wc { display: none; }
+.wc { font-variant-numeric: tabular-nums; }
 @media (max-width: 860px), (max-height: 520px) {
   :root { --ctl-h: 30px; --ctl-px: 8px; --pad-x: 10px; --gap: 6px; }
   .transport button { padding: 0 8px; }
-  .seg button { padding: 0 8px; }
 }
-/* phones and short screens: the play buttons, wait + speed, and the status readouts flow together as three rows,
-   with the time and the bar info pushed to the RIGHT end of their rows */
-@media (max-width: 819px), (max-height: 520px) {
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap); padding: 5px var(--pad-x); background: var(--panel); border-top: 1px solid var(--line); }
-  .controls .transport, .controls .status, .controls .st-left { display: contents; }
-  .transport .sep, .status .spacer, .status .waitstat { display: none; }
-  .wc { display: inline; font-variant-numeric: tabular-nums; }
-  /* .controls in front: these must beat the fixed desktop widths set further down the file */
-  .controls .status .pos, .controls .status .where { font-size: var(--fs-sm); margin-left: auto; text-align: right; }
-  .controls .status .pos { width: 13ch; }
-  /* row order: [play buttons + wait] / [speed + time] / [view switch + bar] */
-  .controls .status .seg { order: 2; }
-  .controls .status .where { order: 3; }
-  #wait { min-width: 88px; }                      /* room for "Wait 999/999": the counter never resizes the button */
-}
+/* one control bar: play buttons, wait, speed, then the view icons and the time pushed to the right end; wraps to a second row only when it must */
+#wait { min-width: 150px; font-weight: 600; }   /* room for "Wait for me 999/999": the step counter never resizes the button */
+.seg { margin-left: auto; }
+.seg button { width: var(--ctl-h); padding: 0; }
+.seg svg { display: block; margin: 0 auto; }
 #wait { font-weight: 600; }                      /* same weight on and off, so toggling wait mode never changes its width */
-@container stage (max-width: 520px) { .wh-more { display: none; } .controls .status .where { width: 15ch; } }   /* tail hidden → the short text gets the short box */
+@container stage (max-width: 900px) { #speed, .transport .sep { display: none; } }   /* tablets and phones: the −/+ buttons and the preset list are enough */
+@container stage (max-width: 480px) { .pos { width: 13ch; font-size: var(--fs-sm); } }
 @container stage (max-width: 400px) { .lbl-sm { display: none; } .transport button.primary { min-width: 0; padding: 0 12px; } }   /* very narrow: Play is just the icon */
 
 /* phones: a compact header (the tab already shows the title) */
@@ -293,8 +265,7 @@ footer a { color: var(--accent); }
 @media (max-height: 520px) {
   footer { display: none; }
   .timeline-wrap { height: 36px; }
-  .transport { padding: 4px var(--pad-x); }
-  .status { min-height: 24px; padding: 1px var(--pad-x); }
+  .controls { padding: 4px var(--pad-x); }
 }
 
 /* "new version ready" prompt */
@@ -303,12 +274,6 @@ footer a { color: var(--accent); }
 .update[hidden] { display: none; }
 .update button.primary { min-width: 0; }
 
-/* The status readouts have fixed widths: their text changes constantly (step counter, time, bar), and a content-sized row would
-   shift its neighbours or wrap onto a second line, making the whole stage jump. Fixed widths mean only the container's width
-   decides the layout, never the text. */
-.status .waitstat { flex: none; width: 22ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.status .pos { flex: none; width: 15ch; min-width: 0; }
-.status .where { flex: none; width: 31ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .volgroup { display: inline-flex; align-items: center; gap: var(--gap); }
 .volgroup input { width: 90px; }

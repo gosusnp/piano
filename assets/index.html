@@ -94,15 +94,8 @@
         <select id="speedSel" title="Playback speed presets"><option value="0.25">25%</option><option value="0.4">40%</option><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1.0" selected>100%</option><option value="1.1">110%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2.0">200%</option><option id="speedCustom" value="" hidden></option></select>
         </span>
       </div>
-      <div class="status">
-        <div class="st-left">
-        <span class="seg" id="viewSeg" title="View (V)"><button data-v="water" class="on" title="Falling notes only">Waterfall</button><button data-v="split" title="Sheet music on top, falling notes below">Split</button><button data-v="sheet" title="Sheet music only (keyboard stays)">Sheet</button></span>
-        <output id="waitstat" class="waitstat"></output>
-        </div>
-        <span class="spacer"></span>
-        <output id="pos" class="pos">0:00.0 / 0:00.0</output>
-        <output id="where" class="where">Bar – · beat –<span class="wh-more"> · ♩=– · –/–</span></output>
-      </div>
+      <span class="seg" id="viewSeg" title="View (V)"><button data-v="water" class="on" title="Falling notes only" aria-label="Waterfall"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="4" height="9" rx="1"/><rect x="10" y="6" width="4" height="8" rx="1"/><rect x="17" y="1" width="4" height="7" rx="1"/><rect x="2" y="18" width="20" height="4" rx="1"/></svg></button><button data-v="split" title="Sheet music on top, falling notes below" aria-label="Split"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3 3.5h18M3 6.5h18M3 9.5h18"/><rect x="5" y="13" width="4" height="4" rx="1"/><rect x="12" y="12" width="4" height="4" rx="1"/><rect x="2" y="19" width="20" height="3" rx="1"/></svg></button><button data-v="sheet" title="Sheet music only (keyboard stays)" aria-label="Sheet"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2 5h20M2 9h20M2 13h20M2 17h20M2 21h20"/><ellipse cx="8" cy="15" rx="3" ry="2.2"/><ellipse cx="16" cy="11" rx="3" ry="2.2"/></svg></button></span>
+      <output id="pos" class="pos">0:00.0 / 0:00.0</output>
       </div>
     </section>
 

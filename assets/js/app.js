@@ -482,7 +482,7 @@
       for (const x of holder.children) x.classList.toggle('cur', +x.dataset.b === bi);
       S.curBeat = bi;
       const b = s.beats[bi], m = s.measures[S.curMeasure];
-      $('where').innerHTML = 'Bar ' + b.measure + ' · beat ' + b.beat + '<span class="wh-more"> · ' + (m.bpm ? '♩=' + Math.round(m.bpm * S.speed) + ' · ' : '') + m.num + '/' + m.den + '</span>';   // numbers only; the tail is hidden on narrow screens
+      $('pos').title = 'Bar ' + b.measure + ' · beat ' + b.beat + ' · ' + (m.bpm ? '♩=' + Math.round(m.bpm * S.speed) + ' · ' : '') + m.num + '/' + m.den;   // the position readout's tooltip
     }
   }
 
@@ -701,8 +701,8 @@
     const step = Math.min(S.stepIdx + 1, S.steps.length) + '/' + S.steps.length;
     const w = S.wait ? 'Step ' + step + ' · ' + S.wrong + ' wrong' : '';
     if (w !== lastWait) {
-      $('waitstat').textContent = w; lastWait = w;
-      $('waitCount').textContent = S.wait ? ' ' + step : '';                      // phones show the step count inside the Wait button
+      lastWait = w;
+      $('waitCount').textContent = S.wait ? ' ' + step : '';                      // the step count lives inside the Wait button
       $('wait').title = 'Wait for me (W): the clock only advances as you play the notes' + (S.wait ? ' · ' + S.wrong + ' wrong notes' : '');
     }
   }
