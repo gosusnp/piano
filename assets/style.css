@@ -182,3 +182,5 @@ main.rail { grid-template-columns: minmax(0, 1fr) 40px; }
 }
 
 @container stage (max-width: 860px) { .waitstat { min-width: 0; } .where { min-width: 0; } .status .spacer { display: none; } .pos { min-width: 0; } }
+
+footer a { color: var(--accent); }

@@ -5,7 +5,7 @@
   'use strict';
   if (typeof root.Tone === 'undefined') { root.Synth = root.BasicSynth; return; }
 
-  const BASE = 'https://tonejs.github.io/audio/salamander/';
+  const BASE = 'samples/salamander/';       // bundled with the app (Salamander Grand Piano, CC BY 3.0 — see credits.html)
   const URLS = { A0: 'A0.mp3', C8: 'C8.mp3' };
   for (let o = 1; o <= 7; o++) for (const n of ['C', 'D#', 'F#', 'A']) URLS[n + o] = n.replace('#', 's') + o + '.mp3';
 

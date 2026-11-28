@@ -1,0 +1,10 @@
+Salamander Grand Piano (Yamaha C5)
+Author: Alexander Holm
+Licence: Creative Commons Attribution 3.0 (CC BY 3.0) — http://creativecommons.org/licenses/by/3.0/
+
+These samples are NOT covered by the MIT licence of the Piano Guide source code. They are licensed
+separately under CC BY 3.0: you may share and adapt them, including commercially, as long as you credit the
+author, link to the licence, and indicate if changes were made.
+
+The samples are the MP3 files distributed with Tone.js (https://github.com/Tonejs/audio/tree/master/salamander).
+The original author's README is included as README.txt.
