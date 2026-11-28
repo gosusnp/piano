@@ -22,9 +22,23 @@ Never hard-code a size, spacing, radius, colour or shadow in a rule. Use a token
 | `--gap` | 6 px | space between controls |
 | `--sp-1` `--sp-2` | 4 / 8 px | small insets inside rows, chips, rail |
 | `--fs` `--fs-sm` `--fs-lg` | 14 / 12 / 16 px | body · labels, status, hints · title, icons |
-| `--shadow-pop` | shadow | popovers |
+| `--shadow-pop` | shadow | floating surfaces |
+| `--z-handle` `--z-scrim` `--z-drawer` `--z-pop` `--z-toast` | 3 / 25 / 30 / 40 / 60 | the only stacking layers; no raw `z-index` numbers |
+| `--ok` `--bad` `--warn` | `#5dffa0` `#ff5d6c` `#ffb347` | right note, wrong note, hints |
+| `--danger-bg` `--danger-line` | dark red | error message |
+| `--track-1`…`--track-8` | note colours | cycled by track index |
+| `--key-white` `--key-black` `--key-edge` `--key-label` `--timeline-bg` | greys | keyboard and timeline canvases |
+| `--paper`, `--paper-*`, `--playhead` | cream palette, red | sheet-music pane (the one light surface) |
 
 Compact screens (see below) change tokens (`--ctl-h` 30, `--ctl-px` 8, `--pad-x` 10); at ≤ 480 px `--pad-x` 8 and `--gap` 4. Do not override individual rules for them.
+
+## Canvas colours
+
+The canvases (waterfall, keyboard, timeline, sheet overlay) read their colours from these tokens via `assets/js/theme.js` (`Theme.ok`, `Theme.tracks`, …). Change a colour in `:root`, not in JS. Translucent white/black overlays and the sheet overlay's hit/pulse colours stay in the drawing code.
+
+## Floating surfaces
+
+Header popover, compact settings sheet and the update prompt share one rule (`--panel`, 1 px `--line`, `--shadow-pop`). Geometry is per element; the look is not.
 
 ## Controls
 

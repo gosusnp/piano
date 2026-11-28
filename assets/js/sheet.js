@@ -194,7 +194,7 @@
       c.fillStyle = 'rgba(30, 144, 255, .13)'; c.fillRect(info.x, info.y0, info.w, info.y1 - info.y0);
       // playhead
       const units = Math.max(0, Math.min(info.U, ((st.tick - info.tick) / info.len) * info.U)), px = this.x(info, units);
-      c.fillStyle = '#e63946'; c.fillRect(px - 1, info.y0, 2, info.y1 - info.y0);
+      c.fillStyle = Theme.playhead; c.fillRect(px - 1, info.y0, 2, info.y1 - info.y0);
       // wait mode: ring the notes still owed, fill the ones already hit
       if (st.step) {
         const tol = this.score.unit * 2;

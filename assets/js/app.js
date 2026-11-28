@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const COLORS = ['#4cc9f0', '#f72585', '#80ed99', '#ffd166', '#b388ff', '#ff9f1c', '#2ec4b6', '#ef476f'];
+  const COLORS = Theme.tracks, OK = Theme.ok, BAD = Theme.bad, WARN = Theme.warn;
   const BLACK = [1, 3, 6, 8, 10];
   const isBlack = (m) => BLACK.includes(m % 12);
   const lb = (arr, v, get) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (get(arr[m]) < v) lo = m + 1; else hi = m; } return lo; };
@@ -534,15 +534,15 @@
   }
 
   function keyColor(m) {
-    if (S.waiting && S.expectNotes.has(m) && S.hit.has(pk(m))) return '#5dffa0';          // expected key, played (any octave)
-    if (S.held.has(m)) return S.waiting && !S.expect.has(pk(m)) ? '#ff5d6c' : '#5dffa0'; // green = good, red = wrong note
+    if (S.waiting && S.expectNotes.has(m) && S.hit.has(pk(m))) return OK;          // expected key, played (any octave)
+    if (S.held.has(m)) return S.waiting && !S.expect.has(pk(m)) ? BAD : OK; // green = good, red = wrong note
     return S.act[m] ? ringTint(S.act[m], m) : null;
   }
 
   function draw() {
     const { W, H } = G; if (!W) return;
     c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
-    c.fillStyle = '#0b0d12'; c.fillRect(0, 0, W, H);
+    c.fillStyle = Theme.bg; c.fillRect(0, 0, W, H);
     const ph = H - G.kbH, s = S.song, t = S.t;
     S.act.fill(null); S.actAge.fill(Infinity);
 
@@ -600,13 +600,13 @@
     const bh = G.kbH * 0.62;
     for (let m = G.lo; m <= G.hi; m++) {
       const k = G.keys[m]; if (k.black) continue;
-      c.fillStyle = keyColor(m) || '#f2f3f6'; c.fillRect(k.x + 0.5, ph, k.w - 1, G.kbH);
-      c.fillStyle = '#9aa0ad'; c.fillRect(k.x, ph, 1, G.kbH);
-      if (m % 12 === 0) { c.fillStyle = '#6b7080'; c.font = '10px system-ui'; c.textBaseline = 'alphabetic'; c.fillText('C' + (m / 12 - 1), k.x + 3, H - 5); }
+      c.fillStyle = keyColor(m) || Theme.keyWhite; c.fillRect(k.x + 0.5, ph, k.w - 1, G.kbH);
+      c.fillStyle = Theme.keyEdge; c.fillRect(k.x, ph, 1, G.kbH);
+      if (m % 12 === 0) { c.fillStyle = Theme.keyLabel; c.font = '10px system-ui'; c.textBaseline = 'alphabetic'; c.fillText('C' + (m / 12 - 1), k.x + 3, H - 5); }
     }
     for (let m = G.lo; m <= G.hi; m++) {
       const k = G.keys[m]; if (!k.black) continue;
-      c.fillStyle = keyColor(m) || '#15171d'; c.fillRect(k.x, ph, k.w, bh);
+      c.fillStyle = keyColor(m) || Theme.keyBlack; c.fillRect(k.x, ph, k.w, bh);
       c.strokeStyle = '#000'; c.lineWidth = 1; c.strokeRect(k.x + 0.5, ph + 0.5, k.w - 1, bh);
     }
     if (S.lights && midiOut) {                                // the keyboard's range: fixed, from calibration + key count
@@ -620,7 +620,7 @@
         c.font = '11px system-ui'; c.textBaseline = 'top'; c.fillText('keyboard range ' + noteName(S.kbLow) + '–' + noteName(S.kbLow + S.kbCount - 1), x0 + 6, 20);
       }
       if (S.folded && S.folded.size) {                        // notes that don't fit: dashed orange outline, they are shown folded on the keyboard
-        c.strokeStyle = '#ffb347'; c.lineWidth = 2.5; c.setLineDash([5, 4]);
+        c.strokeStyle = WARN; c.lineWidth = 2.5; c.setLineDash([5, 4]);
         for (const m of S.folded) { const k = G.keys[m]; if (k) c.strokeRect(k.x + 1.5, ph + 1.5, k.w - 3, (k.black ? bh : G.kbH) - 3); }
         c.setLineDash([]);
       }
@@ -640,7 +640,7 @@
     const s = S.song; if (!s) return;
     const off = document.createElement('canvas'); off.width = tl.width; off.height = tl.height;
     const o = off.getContext('2d'); o.scale(dpr, dpr);
-    o.fillStyle = '#10141c'; o.fillRect(0, 0, w, h);
+    o.fillStyle = Theme.timelineBg; o.fillRect(0, 0, w, h);
     const bins = new Float32Array(Math.ceil(w)); let mx = 1;
     for (const n of s.notes) {
       if (s.tracks[n.track].drums) continue;

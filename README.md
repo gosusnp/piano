@@ -34,12 +34,17 @@ make docker-run    # run the image on http://localhost:8080
 │   ├── vendor/             # Tone.js 14.8.49, VexFlow 3.0.9 (version in the file name)
 │   └── samples/salamander/ # piano samples, CC BY 3.0 (see assets/credits.html)
 ├── scripts/stamp-sw.sh     # stamps sw.js with the release version and the file list (run by the Dockerfile)
+├── docs/style.md           # styling rules: design tokens, controls, layout
 ├── design/                 # icon sources (SVG); the PNG icons in assets/ are rendered from these
 ├── tests/                  # smoke.js, stamp.sh
 ├── Dockerfile              # nginx:alpine + assets
 ├── nginx.conf              # security headers, caching
 └── .github/workflows/ci.yml # check → test build → publish
 ```
+
+## Styling
+
+See [docs/style.md](docs/style.md): design tokens, the one control size, and layout rules. Check it before changing CSS.
 
 ## Image
 
