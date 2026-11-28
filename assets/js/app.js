@@ -11,7 +11,7 @@
 
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
-    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, drawer: false, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
+    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, drawer: false, wake: true, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, gate: [], steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
@@ -20,8 +20,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)), colTimes: !!saved.colTimes, colTracks: !!saved.colTracks, sideCollapsed: !!saved.side }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac, colTimes: S.colTimes, colTracks: S.colTracks, side: S.sideCollapsed })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)), colTimes: !!saved.colTimes, colTracks: !!saved.colTracks, sideCollapsed: !!saved.side, wake: saved.wake !== false }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac, colTimes: S.colTimes, colTracks: S.colTracks, side: S.sideCollapsed, wake: S.wake })); } catch (e) {} };
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -52,7 +52,11 @@
     }
   }
 
+  let lastActive = performance.now();                      // loading the page counts as activity (it is explicit, not an accident of the clock)
+  const markActive = () => { lastActive = performance.now(); };
+
   function seek(t) {
+    markActive();
     const s = S.song; if (!s) return;
     S.t = Math.min(Math.max(0, t), s.duration);
     syncStep();
@@ -61,6 +65,7 @@
   }
 
   function play() {
+    markActive();
     const s = S.song; if (!s || S.playing) return;
     synth.ensure();
     if (S.t >= s.duration - 0.01) S.t = 0;
@@ -165,6 +170,7 @@
 
   // ───────────────────────── live input (MIDI controller / mouse) ─────────────────────────
   function noteOn(m, vel) {
+    markActive();
     S.held.add(m); S.sustained.delete(m);
     if (S.sound) { synth.ensure(); synth.live(m, vel, true); }
     if (S.waiting) { const k = pk(m); if (S.expect.has(k)) S.hit.add(k); else S.wrong++; checkWait(); }
@@ -213,19 +219,26 @@
     const sel = $('midiin').value;
     if (sel !== 'all' && e.target.id !== sel) return;
     const [st, d1, d2] = e.data, k = st & 0xf0;
+    if (k === 0xf0) return;            // system messages (active sensing, clock…): many keyboards stream these forever, never user activity
     const isOn = k === 0x90 && d2 > 0, isOff = k === 0x80 || (k === 0x90 && d2 === 0);
+    // markActive() (keeps the screen awake) runs only once a message is known to be real: not an echo of our key lights, not a stray
     if (isOn) {
       // the keyboard may echo our light note-ons back at velocity 100 within a few ms: ignore only those
       const dt = performance.now() - (echo.get(d1) ?? -1e9);
       if (d2 === 100 && dt > -5 && dt < 60) return;
+      markActive();
       if (S.calStep) { calibrateKey(d1); return; }                            // calibration consumes the key press
       noteOn(d1, d2 / 127);
     } else if (isOff) {
       if (!S.held.has(d1)) return;                                            // stray or echoed note-off: never a real release
+      markActive();
       if (lit.has(d1)) { sendLight(d1, false); sendLight(d1, true); }         // releasing a key extinguishes it: relight
       noteOff(d1);                                                            // a real release is ALWAYS processed
-    } else if (k === 0xb0 && d1 === 64) pedal(d2 >= 64);
-    else if (k === 0xb0 && (d1 === 123 || d1 === 120)) releaseAllHeld();      // all notes off / all sound off
+    } else {                                                                  // pedal, knobs, pitch bend…
+      markActive();
+      if (k === 0xb0 && d1 === 64) pedal(d2 >= 64);
+      else if (k === 0xb0 && (d1 === 123 || d1 === 120)) releaseAllHeld();    // all notes off / all sound off
+    }
   }
 
   // ───────────────────────── key lights (MIDI out) ─────────────────────────
@@ -343,7 +356,7 @@
   function load(buf, name) {
     let song;
     try { song = MidiParser.parse(buf); } catch (e) { toast(e.message); return; }
-    pause();
+    pause(); markActive();
     S.song = song; S.t = 0; S.cursor = 0; S.curMeasure = S.curBeat = -1;
     {
       const med = (a) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
@@ -823,7 +836,44 @@
     setView(S.viewMode);
   }
 
-  function frame() { update(); updateLights(); draw(); sheetFrame(); drawTimeline(); updateUI(); requestAnimationFrame(frame); }
+  // ───────────────────────── keep the screen awake ─────────────────────────
+  // Phones dim and lock after ~30 s without touch, and MIDI input (or wait mode sitting still) does not count as touch.
+  // Hold a screen wake lock while there is something to follow: playing, wait mode, or recent activity. Release it otherwise,
+  // so walking away still lets the screen sleep. The browser drops the lock whenever the page is hidden; we take it again then.
+  let wakeLock = null, wakeBusy = false, wakeRetryAt = 0, wakeCheckedAt = 0;
+  const WAKE_IDLE_MS = 120000;
+  async function syncWake(force) {
+    if (!('wakeLock' in navigator) || wakeBusy) return;
+    const now = performance.now();
+    if (!force && now - wakeCheckedAt < 1000) return;
+    wakeCheckedAt = now;
+    const want = S.wake && !!S.song && !document.hidden && (S.playing || S.wait || now - lastActive < WAKE_IDLE_MS);
+    if (want && !wakeLock && now >= wakeRetryAt) {
+      wakeBusy = true;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        wakeLock = lock; lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+      } catch (e) { wakeRetryAt = performance.now() + 10000; }      // refused (e.g. battery saver): try again later, don't spin
+      finally { wakeBusy = false; }
+    } else if (!want && wakeLock) {
+      const lock = wakeLock; wakeLock = null;
+      try { await lock.release(); } catch (e) { /* already released */ }
+    }
+  }
+  function initWake() {
+    const btn = $('wake');
+    if (!('wakeLock' in navigator)) return;                         // older browsers: the button stays hidden
+    btn.hidden = false; btn.classList.toggle('on', S.wake);
+    btn.addEventListener('click', () => { S.wake = !S.wake; btn.classList.toggle('on', S.wake); saveKb(); syncWake(true); });
+    document.addEventListener('visibilitychange', () => { wakeRetryAt = 0; syncWake(true); });
+    document.addEventListener('pointerdown', markActive, { passive: true });
+    document.addEventListener('keydown', markActive);                // shortcuts (M, W, V, …) count as activity too
+  }
+
+  function frame() {
+    syncWake(); update(); updateLights(); draw(); sheetFrame(); drawTimeline(); updateUI();
+    requestAnimationFrame(frame);
+  }
 
   $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
   $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
@@ -899,7 +949,7 @@
   new ResizeObserver(buildTimelineBg).observe(tl);
   setInterval(update, 25);          // keeps audio scheduling alive when rAF is slow
   document.querySelectorAll('.transport button').forEach((b) => (b.disabled = true));
-  window.__piano = { G, S, Sheet, setView, setSplit, applyPanels, toggleSidebar, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
-  initSheet(); initSplitHandle(); initPanels(); initChrome(); initOffline();
+  window.__piano = { G, S, Sheet, syncWake, wakeState: () => !!wakeLock, echoAge: (n) => performance.now() - (echo.get(n) ?? -1e9), setView, setSplit, applyPanels, toggleSidebar, place, toggleSolo, showAllTracks, update, updateLights, noteOn, noteOff, seek, play, pause, setWait, onMidi };   // debug/test hook
+  initSheet(); initSplitHandle(); initPanels(); initChrome(); initOffline(); initWake();
   layout(); frame();
 })();
