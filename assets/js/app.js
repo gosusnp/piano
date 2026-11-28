@@ -901,7 +901,9 @@
   $('range').value = S.range;
   $('range').onchange = (e) => { S.range = e.target.value; saveKb(); layout(); };
   $('follow').onchange = (e) => (S.follow = e.target.checked);
-  function toggleSound() { S.sound = !S.sound; $('snd').classList.toggle('on', S.sound); resync(); }
+  const SPK_ON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>', SPK_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+  function toggleSound() { S.sound = !S.sound; showSound(); resync(); }
+  function showSound() { const b = $('snd'); b.innerHTML = S.sound ? SPK_ON : SPK_OFF; $('vol').disabled = !S.sound; b.classList.toggle('muted', !S.sound); b.title = (S.sound ? 'Mute' : 'Unmute') + ' (M)'; b.setAttribute('aria-label', b.title); }
   $('snd').onclick = toggleSound;
   $('tol').value = String(S.tol); $('tol').onchange = (e) => { S.tol = +e.target.value; saveKb(); };
   $('wait').onclick = () => setWait(!S.wait);

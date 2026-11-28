@@ -288,3 +288,10 @@ footer a { color: var(--accent); }
 .status .waitstat { flex: none; width: 22ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status .pos { flex: none; width: 15ch; min-width: 0; }
 .status .where { flex: none; width: 31ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.volgroup { display: inline-flex; align-items: center; gap: 6px; }
+.volgroup input { width: 90px; }
+#snd { width: 34px; padding: 5px 0; text-align: center; }
+#snd.muted { opacity: .6; }
+.volgroup input:disabled { opacity: .35; }
+#snd svg { display: block; margin: 0 auto; }
