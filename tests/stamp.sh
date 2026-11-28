@@ -5,6 +5,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 
+grep -q 'href="style.css"' "$root/assets/index.html" || { echo "assets/index.html must keep plain URLs in source"; exit 1; }
 grep -q "const VERSION = '__VERSION__'" "$root/assets/sw.js" || { echo "assets/sw.js must keep its __VERSION__ placeholder"; exit 1; }
 cp -R "$root/assets/." "$t/"
 sh "$root/scripts/stamp-sw.sh" "$t" test123
@@ -25,6 +26,10 @@ for (const m of html.matchAll(/(?:src|href)="([^"#?]+)"/g)) {
   assert.ok(!/^(https?:)?\/\//.test(f), 'external reference (breaks offline use and the CSP): ' + f);
   if (f !== './' && !f.endsWith('/')) assert.ok(list.includes(f), 'referenced by index.html but not precached: ' + f);
 }
+// the stamped page references its own css/js with a per-release URL
+assert.ok(html.includes('href="style.css?v=test123"'), 'stylesheet URL carries the release');
+const scripts = [...html.matchAll(/src="(js\/[^"]+)"/g)].map((m) => m[1]);
+assert.ok(scripts.length >= 6 && scripts.every((u) => u.endsWith('.js?v=test123')), 'every app script carries the release: ' + scripts.join(' '));
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.webmanifest'), 'utf8'));
 for (const i of manifest.icons) assert.ok(list.includes(i.src), 'manifest icon precached: ' + i.src);
 assert.ok(!/const VERSION = '__/.test(src), 'no placeholder left');
