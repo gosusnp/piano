@@ -28,5 +28,6 @@ for (const m of html.matchAll(/(?:src|href)="([^"#?]+)"/g)) {
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.webmanifest'), 'utf8'));
 for (const i of manifest.icons) assert.ok(list.includes(i.src), 'manifest icon precached: ' + i.src);
 assert.ok(!/const VERSION = '__/.test(src), 'no placeholder left');
+assert.ok(/cache: 'reload'/.test(src) && /'v=' \+ VERSION/.test(src), 'app files are precached with a per-release URL and cache:reload');
 console.log('stamp test ok (' + list.length + ' files precached)');
 JS

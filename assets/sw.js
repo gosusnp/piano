@@ -15,9 +15,11 @@ const DEV = VERSION.startsWith('__');
 const STATIC = 'piano-static';
 const APP = 'piano-app-' + VERSION;
 const isStatic = (path) => path.startsWith('vendor/') || path.startsWith('samples/');
-// App files are fetched with cache:'reload' so "version = commit" holds whatever caching headers the server sends.
-// (vendor/ and samples/ are immutable by name, so the HTTP cache is fine for them.)
-const fresh = (path) => new Request(path, { cache: 'reload' });
+// App files are fetched with cache:'reload' (skips the browser's HTTP cache) AND a ?v=<release> query (a URL no CDN or proxy
+// can have cached from an earlier release), so "version = commit" holds even behind a cache that ignores our headers.
+// Lookups use ignoreSearch, so the page's plain /style.css still finds the entry.
+// (vendor/ and samples/ are immutable by name, so the plain URL is fine for them.)
+const fresh = (path) => new Request(path + (path.includes('?') ? '&' : '?') + 'v=' + VERSION, { cache: 'reload' });
 
 self.addEventListener('install', (event) => {
   if (DEV) return;
