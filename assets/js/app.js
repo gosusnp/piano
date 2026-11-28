@@ -24,6 +24,7 @@
   let hadSaved = false;
   try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)), colTimes: !!saved.colTimes, colTracks: !!saved.colTracks, sideCollapsed: !!saved.side, wake: saved.wake !== false }); } } catch (e) { /* ignore */ }
   const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac, colTimes: S.colTimes, colTracks: S.colTracks, side: S.sideCollapsed, wake: S.wake })); } catch (e) {} };
+  const setTgl = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };   // toggle button state
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
   const STAT = { loading: 'Loading piano samples…', ready: 'Piano samples ready', error: 'Samples failed — using synth' };
@@ -215,7 +216,7 @@
     let pick = outs.find((o) => o.id === prevOut) || outs.find((o) => /lumi|roli/i.test(o.name));
     if (pick && !prevOut && /lumi|roli/i.test(pick.name)) { S.lights = true; if (!hadSaved) { S.anyOct = true; toast('LUMI detected — key lights on. Press “Calibrate”, then your lowest and highest keys.'); } }
     out.value = pick ? pick.id : ''; setOut(pick ? pick.id : ''); layout();
-    refreshLow(); $('anyoct').checked = S.anyOct; $('flash').classList.toggle('on', S.flashOnly); $('lights').classList.toggle('on', S.lights);
+    refreshLow(); setTgl($('anyoct'), S.anyOct); $('flash').classList.toggle('on', S.flashOnly); $('lights').classList.toggle('on', S.lights);
   }
   function onMidi(e) {
     const sel = $('midiin').value;
@@ -801,7 +802,7 @@
   function initPanels() {
     for (const [h, key] of [[$('panelTimes').querySelector('h2'), 'colTimes'], [$('panelTracks').querySelector('h2'), 'colTracks']]) {
       h.addEventListener('click', (e) => {
-        if (e.target.closest('label, input, #allTracks')) return;                 // the follow box and "Show all" keep their own behaviour
+        if (e.target.closest('#follow, #allTracks')) return;                  // Follow and "Show all" keep their own behaviour
         if ($('mainGrid').classList.contains('rail')) { S.sideCollapsed = false; S[key] = false; }      // in the rail, a title reopens the sidebar on that panel
         else S[key] = !S[key];
         applyPanels(true);
@@ -903,7 +904,7 @@
   $('vol').oninput = (e) => synth.setVolume(+e.target.value);
   $('range').value = S.range;
   $('range').onchange = (e) => { S.range = e.target.value; saveKb(); layout(); };
-  $('follow').onchange = (e) => (S.follow = e.target.checked);
+  $('follow').onclick = () => { S.follow = !S.follow; setTgl($('follow'), S.follow); };
   function toggleSound() { S.sound = !S.sound; showSound(); resync(); }
   function showSound() { const b = $('snd'); b.innerHTML = S.sound ? SPK_ON : SPK_OFF; $('vol').disabled = !S.sound; b.classList.toggle('muted', !S.sound); b.title = (S.sound ? 'Mute' : 'Unmute') + ' (M)'; b.setAttribute('aria-label', b.title); }
   $('snd').onclick = toggleSound;
@@ -918,7 +919,8 @@
     if (S.calStep) { S.calStep = 0; $('calib').textContent = 'Calibrate'; return toast('Calibration cancelled.'); }
     S.calStep = 1; $('calib').textContent = 'Press lowest key…'; toast('Press the lowest key on your keyboard.');
   };
-  $('anyoct').onchange = (e) => { S.anyOct = e.target.checked; saveKb(); if (S.song) { syncStep(); } };
+  $('anyoct').onclick = () => { S.anyOct = !S.anyOct; setTgl($('anyoct'), S.anyOct); saveKb(); if (S.song) { syncStep(); } };
+  setTgl($('anyoct'), S.anyOct); setTgl($('follow'), S.follow);
   window.addEventListener('pagehide', lightsOff);
 
   // buttons shouldn't keep focus (otherwise Space would re-click them)

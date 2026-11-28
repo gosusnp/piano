@@ -50,7 +50,7 @@
       </span>
       <output id="lowout" class="audiostat"></output>
       <span id="lightstat" class="audiostat"></span>
-      <label title="Accept the right note in any octave (for small keyboards)"><input type="checkbox" id="anyoct"> any octave</label>
+      <button id="anyoct" class="tgl" aria-pressed="false" title="Accept the right note in any octave (for small keyboards)">Any octave</button>
     </span>
     </div>
     </div>
@@ -109,7 +109,7 @@
     <aside>
       <div class="sidehead"><button id="sideToggle" class="collapse sidebtn" title="Collapse the sidebar (B)" aria-expanded="true">⟩</button></div>
       <section class="panel sheetpanel" id="panelTimes">
-        <h2><span class="ptitle"><button class="collapse" id="colTimes" aria-expanded="true" title="Collapse / expand">▾</button>Time sheet</span> <label class="follow"><input type="checkbox" id="follow" checked> follow</label></h2>
+        <h2><span class="ptitle"><button class="collapse" id="colTimes" aria-expanded="true" title="Collapse / expand">▾</button>Time sheet</span> <button id="follow" class="follow mini tgl on" aria-pressed="true" title="Keep the current bar in view while playing">Follow</button></h2>
         <div id="sheet" class="sheet"></div>
       </section>
       <section class="panel" id="panelTracks">
