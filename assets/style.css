@@ -36,6 +36,8 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .songname { color: var(--dim); flex: 0 1 auto; min-width: 12ch; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* natural width: other controls wrap down before the name is cut; "…" only if it alone is wider than the row */
 .spacer { flex: 1; }
 
+/* the hidden attribute must win over any display rule (buttons are inline-flex) */
+[hidden] { display: none !important; }
 button, .btn, select { touch-action: manipulation; font: inherit; line-height: 1.2; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
   height: var(--ctl-h); padding: 0 var(--ctl-px); cursor: pointer; }
 button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--gap); white-space: nowrap; }
@@ -198,13 +200,18 @@ footer a { color: var(--accent); }
 /* header: secondary controls live in .hdr-more (inline on wide screens, a settings popover on narrow ones) */
 .narrow-only { display: none; }
 .bar { position: relative; }
-.bar label.btn { color: var(--text); font-size: inherit; }
 .hdr-more, .hdr-quick { display: contents; }
 /* floating surfaces share one look: header popover, compact settings sheet, update prompt */
-.hdr-adv, .hdr-more, .update { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-pop); }
+.hdr-adv, .hdr-more, .update, .menu { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-pop); }
 .hdr-adv { display: none; position: absolute; right: 10px; top: 100%; z-index: var(--z-pop); width: min(360px, 96vw); max-height: calc(100dvh - 64px); overflow-y: auto; flex-direction: column; align-items: stretch; gap: var(--gap);
   padding: var(--pad-x); border-top: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .bar.more-open .hdr-adv { display: flex; }
+/* Open menu */
+.openmenu { position: relative; }
+.menu { position: absolute; left: 0; top: calc(100% + var(--sp-1)); z-index: var(--z-pop); min-width: 180px; display: flex; flex-direction: column; gap: 2px; padding: var(--sp-1); border-radius: var(--r-lg); }
+.menu[hidden] { display: none; }
+.menu button { justify-content: flex-start; border-color: transparent; background: none; }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-hover); }
 /* settings list: one item per line, label left, control right */
 .hdr-adv label, .hdr-more > label { justify-content: space-between; }
 .hdr-adv button, .hdr-more > button, .lightctl button { justify-content: flex-start; }

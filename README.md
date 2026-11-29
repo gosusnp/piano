@@ -10,7 +10,7 @@ you play the notes on a MIDI controller. Everything runs client-side: MIDI files
 make serve        # http://localhost:8000  (Web MIDI works on localhost)
 ```
 
-Open a `.mid` file, or click **Demo song**. Chrome or Edge are needed for MIDI controller input (Web MIDI).
+Use **Open**: **Demo song** or **File…** (on a phone or Mac the system picker also reaches Google Drive, iCloud, etc.). Chrome or Edge are needed for MIDI controller input (Web MIDI).
 
 ## Commands
 

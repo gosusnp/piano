@@ -890,7 +890,28 @@
   }
 
   $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
-  $('demo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
+  // Open menu: Demo song, File
+  {
+    const menu = $('openMenu'), btn = $('openBtn'), list = $('openList');
+    const items = () => [...list.querySelectorAll('button:not([hidden])')];
+    const setOpen = (o, focus) => {
+      list.hidden = !o; btn.setAttribute('aria-expanded', String(o));
+      if (o && focus) items()[0].focus();
+    };
+    btn.onclick = () => setOpen(list.hidden);
+    document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) setOpen(false); });
+    list.addEventListener('keydown', (e) => {
+      const k = e.key, it = items(), i = it.indexOf(document.activeElement);
+      if (k === 'Escape') { setOpen(false); btn.focus(); }
+      else if (k === 'ArrowDown') it[(i + 1) % it.length].focus();
+      else if (k === 'ArrowUp') it[(i + it.length - 1) % it.length].focus();
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    });
+    list.addEventListener('click', () => setOpen(false));
+    $('openDemo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
+    $('openLocal').onclick = () => $('file').click();
+  }
   $('play').onclick = toggle;
   $('allTracks').onclick = () => { if (S.song) showAllTracks(); };
   $('toStart').onclick = () => { seek(0); S.wrong = 0; S.done = 0; };
@@ -929,7 +950,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
-    if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox')) return;
+    if (t.closest('.menu') || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox')) return;
     let h = true;
     switch (e.key) {
       case ' ': toggle(); break;

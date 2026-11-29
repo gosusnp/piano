@@ -38,7 +38,7 @@ The canvases (waterfall, keyboard, timeline, sheet overlay) read their colours f
 
 ## Floating surfaces
 
-Header popover, compact settings sheet and the update prompt share one rule (`--panel`, 1 px `--line`, `--shadow-pop`). Geometry is per element; the look is not.
+Header popover, compact settings sheet, update prompt and Open menu share one rule (`--panel`, 1 px `--line`, `--shadow-pop`). Geometry is per element; the look is not.
 
 ## Controls
 
@@ -59,7 +59,7 @@ One size for all buttons, dropdowns, icon buttons and segments. No "small" varia
 
 - `body` is a grid: header · main · footer, `100dvh`, never scrolls.
 - Header and the bottom control bar share `--pad-x`, `--pad-y`, `--gap`, so left and right edges line up.
-- Header holds Open, Demo, song name, volume (mute icon + slider), ⚙, ⛶. Everything else is in the ⚙ popover: one item per line, label left, control right.
+- Header holds the Open menu (Demo song, File), song name, volume (mute icon + slider), ⚙, ⛶. Everything else is in the ⚙ popover: one item per line, label left, control right.
 - Bottom bar (`.controls`) is one row: transport, Wait (with the step counter), speed, then the view icons and the time at the right end. The bar/beat/tempo text is the tooltip on the time.
   - Stage ≤ 1240 px (container query on `.stage`): button labels collapse to icons.
   - Stage ≤ 900 px: the speed slider and separators go; −/+ and the preset list remain. The row wraps to a second row only when it must (phones, ~780 px stage).
