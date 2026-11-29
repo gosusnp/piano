@@ -14,7 +14,8 @@
       this.ctx = null; this.volume = 0.8; this.loaded = false; this.status = 'loading'; this.onstatus = null;
       this.cur = null; this.dirty = false;
       this.master = new Tone.Gain(this.volume).toDestination();
-      this.reverb = new Tone.Reverb({ decay: 2.2, wet: 0.14 }).connect(this.master);
+      this.bus = new Tone.Gain(1);                 // every voice feeds the bus; the bus feeds the reverb or, with it off, the master
+      this.reverb = null; this.setReverb(true);
       this.buffers = new Tone.ToneAudioBuffers({
         urls: URLS, baseUrl: BASE,
         onload: () => this._set('ready'),
@@ -23,6 +24,15 @@
     }
 
     _set(s) { this.loaded = s === 'ready'; this.status = s; if (this.onstatus) this.onstatus(s); }
+
+    /** The convolution reverb is the heaviest part of the audio graph: off removes it entirely (nothing is computed). */
+    setReverb(on) {
+      this.bus.disconnect();
+      const old = this.reverb; this.reverb = null;
+      if (old) setTimeout(() => { try { old.dispose(); } catch (e) {} }, 2500);        // let its tail ring out
+      if (on) { this.reverb = new Tone.Reverb({ decay: 2.2, wet: 0.14 }).connect(this.master); this.bus.connect(this.reverb); }
+      else this.bus.connect(this.master);
+    }
 
     ensure() { Tone.start(); return (this.ctx = Tone.getContext().rawContext); }
     get now() { return Tone.now(); }
@@ -43,7 +53,7 @@
       // switch from the fallback synth to the piano as soon as samples are ready
       if (!this.cur || (this.cur.kind === 'synth' && this.loaded)) {
         const old = this.cur;
-        const g = new Tone.Gain(1).connect(this.reverb);
+        const g = new Tone.Gain(1).connect(this.bus);
         const { v, kind } = this._build(); v.connect(g);
         this.cur = { v, g, kind };
         if (old) this._retire(old);
@@ -63,7 +73,7 @@
       if (on) {
         if (!this.liveV || (this.liveV.kind === 'synth' && this.loaded)) {
           const old = this.liveV;
-          this.liveV = this._build(); this.liveV.v.connect(this.reverb);
+          this.liveV = this._build(); this.liveV.v.connect(this.bus);
           if (old) { try { old.v.releaseAll(); } catch (e) {} setTimeout(() => { try { old.v.dispose(); } catch (e) {} }, 2000); }
         }
         this.liveV.v.triggerAttack(f, Tone.now(), Math.max(0.05, vel));

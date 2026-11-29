@@ -13,7 +13,7 @@
 
   const S = {
     song: null, t: 0, playing: false, speed: 1, lastPerf: 0, cursor: 0,
-    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, drawer: false, wake: true, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
+    viewMode: 'water', splitFrac: 0.46, colTimes: false, colTracks: false, sideCollapsed: false, drawer: false, wake: true, reverb: true, sound: true, look: 4.8, lookBeats: 8, beatSec: 0.6, beatsPerBar: 4, range: 'auto', show: [], snd: [], follow: true,
     act: new Array(128).fill(null), actAge: new Array(128).fill(Infinity), flashOnly: true, curMeasure: -1, curBeat: -1,
     // wait mode + live input
     wait: false, steps: [], stepIdx: 0, waiting: false, done: 0, wrong: 0,
@@ -22,8 +22,8 @@
     lights: false, anyOct: false, kbLow: 48, kbCount: 24, calStep: 0, calLow: 0, solo: null, soloBackup: null, tol: 0.5, presses: [],
   };
   let hadSaved = false;
-  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)), colTimes: !!saved.colTimes, colTracks: !!saved.colTracks, sideCollapsed: !!saved.side, wake: saved.wake !== false }); } } catch (e) { /* ignore */ }
-  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac, colTimes: S.colTimes, colTracks: S.colTracks, side: S.sideCollapsed, wake: S.wake })); } catch (e) {} };
+  try { const saved = JSON.parse(localStorage.getItem('piano.kb') || 'null'); if (saved) { hadSaved = true; Object.assign(S, { kbLow: saved.kbLow, kbCount: saved.kbCount, anyOct: !!saved.anyOct, flashOnly: saved.flashOnly !== false, tol: saved.tol === undefined ? 0.5 : +saved.tol, lookBeats: saved.lookBeats || (saved.lookBars ? Math.round(saved.lookBars * 4) : 8), range: ['auto', 'kb', 'full'].includes(saved.range) ? saved.range : 'auto', viewMode: ['water', 'split', 'sheet'].includes(saved.view) ? saved.view : 'water', splitFrac: Math.min(0.8, Math.max(0.15, +saved.split || 0.46)), colTimes: !!saved.colTimes, colTracks: !!saved.colTracks, sideCollapsed: !!saved.side, wake: saved.wake !== false, reverb: saved.reverb !== false }); } } catch (e) { /* ignore */ }
+  const saveKb = () => { try { localStorage.setItem('piano.kb', JSON.stringify({ kbLow: S.kbLow, kbCount: S.kbCount, anyOct: S.anyOct, flashOnly: S.flashOnly, tol: S.tol, lookBeats: S.lookBeats, range: S.range, view: S.viewMode, split: S.splitFrac, colTimes: S.colTimes, colTracks: S.colTracks, side: S.sideCollapsed, wake: S.wake, reverb: S.reverb })); } catch (e) {} };
   const setTgl = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };   // toggle button state
   const pk = (m) => (S.anyOct ? m % 12 : m);        // key used to match played vs expected notes
   const synth = new Synth();
@@ -32,6 +32,7 @@
     const showStat = (st) => { $('audiostat').textContent = STAT[st] || ''; };
     synth.onstatus = showStat; showStat(synth.status);
   }
+  if (synth.setReverb) synth.setReverb(S.reverb);
   const G = { W: 0, H: 0, dpr: 1, kbH: 120, lo: 21, hi: 108, keys: [] };
 
   const NARROW = window.matchMedia('(max-width: 860px), (max-height: 520px)');
@@ -922,6 +923,8 @@
   $('speedSel').onchange = (e) => { if (e.target.value !== '') setSpeed(+e.target.value); e.target.blur(); };
   $('zoom').value = S.lookBeats; applyLook();
   $('zoom').oninput = (e) => { S.lookBeats = +e.target.value; applyLook(); saveKb(); };
+  setTgl($('reverb'), S.reverb);
+  $('reverb').onclick = () => { S.reverb = !S.reverb; setTgl($('reverb'), S.reverb); if (synth.setReverb) synth.setReverb(S.reverb); saveKb(); };
   $('vol').oninput = (e) => synth.setVolume(+e.target.value);
   $('range').value = S.range;
   $('range').onchange = (e) => { S.range = e.target.value; saveKb(); layout(); };
