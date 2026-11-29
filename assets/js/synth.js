@@ -13,6 +13,9 @@
     constructor() {
       this.ctx = null; this.volume = 0.8; this.loaded = false; this.status = 'loading'; this.onstatus = null;
       this.cur = null; this.dirty = false;
+      // Tone adds a 0.1 s look-ahead to now() so its own Transport can schedule safely. We don't use the Transport: playback is queued
+      // ~0.3 s ahead by the app's clock and live notes should sound at once, so the look-ahead would only make every note 100 ms late.
+      Tone.getContext().lookAhead = 0;
       this.master = new Tone.Gain(this.volume).toDestination();
       this.bus = new Tone.Gain(1);                 // every voice feeds the bus; the bus feeds the reverb or, with it off, the master
       this.reverb = null; this.setReverb(true);
