@@ -51,6 +51,11 @@ button.primary:hover { filter: brightness(1.1); }
 /* selected / on: the same tinted look for every toggle, chip and segment */
 .tgl.on, .beats button.cur, .seg button.on, .trk.solo .only, .tbtns .iconbtn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .iconbtn { width: var(--ctl-h); padding: 0; font-size: var(--fs-lg); }
+/* icons (assets/js/icons.js): one size per context */
+.ic { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ic svg { display: block; width: 18px; height: 18px; }
+.ic.sm svg { width: 14px; height: 14px; }
+.transport .ic svg { width: 16px; height: 16px; }
 .toggle:not(.on) { opacity: .55; text-decoration: line-through; }
 input[type=range] { accent-color: var(--accent); }
 
@@ -155,7 +160,7 @@ body.dragging-split { cursor: row-resize; user-select: none; }
 
 /* collapsible side panels */
 .ptitle { display: inline-flex; align-items: center; gap: var(--gap); cursor: pointer; user-select: none; }
-.collapse { all: unset; cursor: pointer; width: 18px; height: 18px; text-align: center; line-height: 18px; border-radius: var(--r); color: var(--dim); font-size: var(--fs-sm); }
+.collapse { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--r); color: var(--dim); font-size: var(--fs-sm); }
 .collapse:hover { background: var(--surface-hover); color: var(--text); }
 .panel.collapsed > :not(h2) { display: none; }
 .panel.collapsed h2 { margin-bottom: 0; }
@@ -186,7 +191,7 @@ main.rail { grid-template-columns: minmax(0, 1fr) 40px; }
 @container stage (max-width: 1240px) {   /* below this the labelled buttons no longer share one row with the view icons and the time */
   .transport .lbl { display: none; }
   .transport #wait { min-width: 88px; }
-  .transport button { padding: 0 10px; }
+  .transport button { padding: 0 8px; }
   .transport .sep { margin: 0 2px; }
 }
 @container stage (max-width: 560px) {

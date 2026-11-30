@@ -30,7 +30,7 @@ make docker-run    # run the image on http://localhost:8080
 │   ├── index.html, style.css, credits.html, favicons, icons
 │   ├── manifest.webmanifest, sw.js   # installable + offline (see below)
 │   ├── js/                 # midi.js (parser), notation.js (score builder), sheet.js (VexFlow),
-│   │                       # synth.js (Tone.js piano), app.js (UI + clock), demo.js
+│   │                       # synth.js (Tone.js piano), app.js (UI + clock), icons.js (SVG icons), demo.js
 │   ├── vendor/             # Tone.js 14.8.49, VexFlow 3.0.9 (version in the file name)
 │   └── samples/salamander/ # piano samples, CC BY 3.0 (see assets/credits.html)
 ├── scripts/stamp-sw.sh     # stamps sw.js with the release version and the file list (run by the Dockerfile)

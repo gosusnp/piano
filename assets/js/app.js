@@ -3,8 +3,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const COLORS = Theme.tracks, OK = Theme.ok, BAD = Theme.bad, WARN = Theme.warn;
-  const SPK_ON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>', SPK_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
-  const EYE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>', EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 20L20 4"/></svg>';
+  const SPK_ON = Icons.svg('spk-on'), SPK_OFF = Icons.svg('spk-off'), EYE = Icons.svg('eye'), EYE_OFF = Icons.svg('eye-off');
   const BLACK = [1, 3, 6, 8, 10];
   const isBlack = (m) => BLACK.includes(m % 12);
   const lb = (arr, v, get) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (get(arr[m]) < v) lo = m + 1; else hi = m; } return lo; };
@@ -85,7 +84,7 @@
   const toggle = () => (S.playing ? pause() : play());
   // Play and Wait are exclusive modes of the same transport: each starts the song in its mode. Pressing Play while playing pauses; pressing Wait while in wait mode leaves it, stopped.
   function syncTransport() {
-    $('play').innerHTML = S.playing && !S.wait ? '⏸<span class="lbl-sm"> Pause</span>' : '▶<span class="lbl-sm"> Play</span>';
+    $('play').innerHTML = S.playing && !S.wait ? Icons.html('pause') + '<span class="lbl-sm"> Pause</span>' : Icons.html('play') + '<span class="lbl-sm"> Play</span>';
     $('wait').classList.toggle('on', S.wait);
   }
   const pressPlay = () => { if (S.playing && !S.wait) return pause(); if (S.wait) setWait(false); play(); };
@@ -176,7 +175,7 @@
   function setWait(on) {
     S.wait = on; syncTransport(); S.done = 0; S.wrong = 0;
     if (S.song) { syncStep(); resync(); }
-    if (on && !midiReady) toast('Wait mode: connect a MIDI controller (🎹) or click the on-screen keys.');
+    if (on && !midiReady) toast('Wait mode: connect a MIDI controller (Settings → Connect MIDI) or click the on-screen keys.');
   }
 
   // ───────────────────────── live input (MIDI controller / mouse) ─────────────────────────
@@ -749,13 +748,13 @@
   function applyPanels(save) {
     $('panelTimes').classList.toggle('collapsed', S.colTimes);
     $('panelTracks').classList.toggle('collapsed', S.colTracks);
-    for (const [id, c] of [['colTimes', S.colTimes], ['colTracks', S.colTracks]]) { $(id).textContent = c ? '▸' : '▾'; $(id).setAttribute('aria-expanded', String(!c)); }
+    for (const [id, c] of [['colTimes', S.colTimes], ['colTracks', S.colTracks]]) { Icons.set($(id).firstElementChild, c ? 'chev-r' : 'chev-d'); $(id).setAttribute('aria-expanded', String(!c)); }
     const narrow = NARROW.matches;                                   // on narrow screens the sidebar is a drawer, not a rail
     const rail = !narrow && (S.sideCollapsed || (S.colTimes && S.colTracks));
     $('mainGrid').classList.toggle('rail', rail);
     $('mainGrid').classList.toggle('drawer', narrow && S.drawer);
     const closed = narrow ? false : rail;
-    $('sideToggle').textContent = closed ? '⟨' : '⟩'; $('sideToggle').title = closed ? 'Expand the sidebar (B)' : narrow ? 'Close (B)' : 'Collapse the sidebar (B)'; $('sideToggle').setAttribute('aria-expanded', String(!closed));
+    Icons.set($('sideToggle').firstElementChild, closed ? 'chev-l' : 'chev-r'); $('sideToggle').title = closed ? 'Expand the sidebar (B)' : narrow ? 'Close (B)' : 'Collapse the sidebar (B)'; $('sideToggle').setAttribute('aria-expanded', String(!closed));
     document.querySelector('aside').classList.toggle('tracks-grow', S.colTimes && !S.colTracks && !S.sideCollapsed);
     if (!S.colTimes) S.curMeasure = -1;                     // re-centre the time sheet on the current bar when it reappears
     if (save) saveKb();
@@ -767,7 +766,7 @@
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#hdrMore, #moreBtn')) { bar.classList.remove('more-open'); more.setAttribute('aria-expanded', 'false'); } });
     const de = document.documentElement, ok = document.fullscreenEnabled || document.webkitFullscreenEnabled;
     const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-    const sync = () => { $('fsBtn').textContent = isFs() ? '⤡' : '⛶'; $('fsBtn').title = (isFs() ? 'Exit full screen' : 'Full screen') + ' (F)'; };
+    const sync = () => { Icons.set($('fsBtn').firstElementChild, isFs() ? 'fullscreen-exit' : 'fullscreen'); $('fsBtn').title = (isFs() ? 'Exit full screen' : 'Full screen') + ' (F)'; };
     toggleFs = () => {
       if (!ok) return;
       try {

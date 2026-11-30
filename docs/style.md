@@ -55,6 +55,12 @@ One size for all buttons, dropdowns, icon buttons and segments. No "small" varia
 - Disabled: 40 % opacity. Focus: 2 px `--accent` outline.
 - Toggling `.on` on a button must never change its size.
 
+## Icons
+
+- Flat SVG in `currentColor`, defined once in `assets/js/icons.js`. Never use Unicode symbols or emoji as icons: Android and iOS draw many of them as colour emoji.
+- Markup: `<span class="ic" data-icon="play"></span>` (add `sm` for 14 px). From code: `Icons.html(name)` / `Icons.set(el, name)`. New icon: add it to the map, nothing else.
+- Size comes from CSS (`.ic svg`: 18 px, `.sm` 14 px, 16 px in the transport). Icon-only buttons need an `aria-label`.
+
 ## Layout
 
 - `body` is a grid: header · main · footer, `100dvh`, never scrolls.

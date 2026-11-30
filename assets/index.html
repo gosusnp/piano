@@ -19,7 +19,7 @@
   <header class="bar" id="topbar">
     <h1>Piano Guide</h1>
     <div class="openmenu" id="openMenu">
-      <button id="openBtn" class="btn" aria-haspopup="menu" aria-expanded="false" aria-controls="openList">Open <span aria-hidden="true">▾</span></button>
+      <button id="openBtn" class="btn" aria-haspopup="menu" aria-expanded="false" aria-controls="openList">Open <span class="ic sm" data-icon="chev-d"></span></button>
       <div id="openList" class="menu" role="menu" hidden>
         <button id="openDemo" role="menuitem">Demo song</button>
         <button id="openLocal" role="menuitem">File…</button>
@@ -33,7 +33,7 @@
     <span class="volgroup"><button id="snd" class="iconbtn" title="Mute / unmute (M)" aria-label="Mute"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" title="Volume" aria-label="Volume"></span>
     </div>
     <div class="hdr-adv">
-    <button id="midibtn" class="btn" title="Connect a MIDI keyboard (Chrome/Edge)">🎹 Connect MIDI</button>
+    <button id="midibtn" class="btn" title="Connect a MIDI keyboard (Chrome/Edge)"><span class="ic" data-icon="keys"></span> Connect MIDI</button>
     <select id="midiin" hidden></select>
     <span id="midistat" class="audiostat"></span>
     <label>Visible keys
@@ -60,9 +60,9 @@
     </span>
     </div>
     </div>
-    <button id="moreBtn" class="iconbtn" title="Settings" aria-expanded="false">⚙</button>
-    <button id="fsBtn" class="iconbtn" title="Full screen (F)" hidden>⛶</button>
-    <button id="drawerBtn" class="iconbtn narrow-only" title="Time sheet and tracks (B)">☰</button>
+    <button id="moreBtn" class="iconbtn" title="Settings" aria-expanded="false"><span class="ic" data-icon="settings"></span></button>
+    <button id="fsBtn" class="iconbtn" title="Full screen (F)" hidden><span class="ic" data-icon="fullscreen"></span></button>
+    <button id="drawerBtn" class="iconbtn narrow-only" title="Time sheet and tracks (B)" aria-label="Time sheet and tracks"><span class="ic" data-icon="menu"></span></button>
   </header>
 
   <main id="mainGrid">
@@ -84,19 +84,19 @@
       <div class="timeline-wrap"><canvas id="timeline" title="Click or drag to seek"></canvas></div>
       <div class="controls">
       <div class="transport">
-        <button id="toStart" title="Back to the beginning (Home)">|◀<span class="lbl"> Start</span></button>
-        <button id="prevM" title="Previous measure (Shift+←, PageUp)">⏮<span class="lbl"> Measure</span></button>
-        <button id="prevB" title="Back one beat (←)">◀<span class="lbl"> Beat</span></button>
-        <button id="play" class="primary" title="Play / pause (Space)">▶<span class="lbl-sm"> Play</span></button>
-        <button id="nextB" title="Forward one beat (→)"><span class="lbl">Beat </span>▶</button>
-        <button id="nextM" title="Next measure (Shift+→, PageDown)"><span class="lbl">Measure </span>⏭</button>
+        <button id="toStart" title="Back to the beginning (Home)"><span class="ic" data-icon="first"></span><span class="lbl"> Start</span></button>
+        <button id="prevM" title="Previous measure (Shift+←, PageUp)"><span class="ic" data-icon="prevM"></span><span class="lbl"> Measure</span></button>
+        <button id="prevB" title="Back one beat (←)"><span class="ic" data-icon="prevB"></span><span class="lbl"> Beat</span></button>
+        <button id="play" class="primary" title="Play / pause (Space)"><span class="ic" data-icon="play"></span><span class="lbl-sm"> Play</span></button>
+        <button id="nextB" title="Forward one beat (→)"><span class="lbl">Beat </span><span class="ic" data-icon="nextB"></span></button>
+        <button id="nextM" title="Next measure (Shift+→, PageDown)"><span class="lbl">Measure </span><span class="ic" data-icon="nextM"></span></button>
         <span class="sep"></span>
         <button id="wait" class="tgl" title="Wait for me (W): plays the song and stops at each step until you play its notes. Click again to leave wait mode">Wait<span class="lbl"> for me</span><span class="wc" id="waitCount"></span></button>
         <span class="sep"></span>
         <span class="speedgroup">
-        <button id="slower" title="Slower (↓ or -)">−</button>
+        <button id="slower" title="Slower (↓ or -)" aria-label="Slower"><span class="ic" data-icon="minus"></span></button>
         <input id="speed" type="range" min="0.25" max="2" step="0.05" value="1" title="Playback speed">
-        <button id="faster" title="Faster (↑ or +)">+</button>
+        <button id="faster" title="Faster (↑ or +)" aria-label="Faster"><span class="ic" data-icon="plus"></span></button>
         <select id="speedSel" title="Playback speed presets"><option value="0.25">25%</option><option value="0.4">40%</option><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1.0" selected>100%</option><option value="1.1">110%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2.0">200%</option><option id="speedCustom" value="" hidden></option></select>
         </span>
       </div>
@@ -106,19 +106,19 @@
     </section>
 
     <aside>
-      <div class="sidehead"><button id="sideToggle" class="collapse sidebtn" title="Collapse the sidebar (B)" aria-expanded="true">⟩</button></div>
+      <div class="sidehead"><button id="sideToggle" class="collapse sidebtn" title="Collapse the sidebar (B)" aria-expanded="true" aria-label="Sidebar"><span class="ic sm" data-icon="chev-r"></span></button></div>
       <section class="panel sheetpanel" id="panelTimes">
-        <h2><span class="ptitle"><button class="collapse" id="colTimes" aria-expanded="true" title="Collapse / expand">▾</button>Time sheet</span> <button id="follow" class="follow mini tgl on" aria-pressed="true" title="Keep the current bar in view while playing">Follow</button></h2>
+        <h2><span class="ptitle"><button class="collapse" id="colTimes" aria-expanded="true" title="Collapse / expand" aria-label="Collapse / expand"><span class="ic sm" data-icon="chev-d"></span></button>Time sheet</span> <button id="follow" class="follow mini tgl on" aria-pressed="true" title="Keep the current bar in view while playing">Follow</button></h2>
         <div id="sheet" class="sheet"></div>
       </section>
       <section class="panel" id="panelTracks">
-        <h2><span class="ptitle"><button class="collapse" id="colTracks" aria-expanded="true" title="Collapse / expand">▾</button>Tracks</span> <button id="allTracks" class="mini" title="Show and sound every track (drum tracks keep their current setting)" disabled>Show all</button></h2>
+        <h2><span class="ptitle"><button class="collapse" id="colTracks" aria-expanded="true" title="Collapse / expand" aria-label="Collapse / expand"><span class="ic sm" data-icon="chev-d"></span></button>Tracks</span> <button id="allTracks" class="mini" title="Show and sound every track (drum tracks keep their current setting)" disabled>Show all</button></h2>
         <div id="tracks" class="tracks"></div>
       </section>
     </aside>
     <div class="scrim" id="scrim"></div>
   </main>
-  <div id="update" class="update" hidden><span id="updateMsg">A new version is ready.</span> <button id="updateBtn" class="primary">Reload</button> <button id="updateLater" aria-label="Dismiss">✕</button></div>
+  <div id="update" class="update" hidden><span id="updateMsg">A new version is ready.</span> <button id="updateBtn" class="primary">Reload</button> <button id="updateLater" aria-label="Dismiss"><span class="ic sm" data-icon="close"></span></button></div>
 
   <footer>
     <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> beat · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd> measure ·
@@ -128,6 +128,7 @@
   <script src="vendor/Tone-14.8.49.js"></script>
   <script src="vendor/vexflow-3.0.9.min.js"></script>
   <script src="js/theme.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/midi.js"></script>
   <script src="js/demo.js"></script>
   <script src="js/synth-basic.js"></script>
