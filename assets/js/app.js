@@ -709,8 +709,7 @@
     const w = S.wait ? 'Step ' + step + ' · ' + S.wrong + ' wrong' : '';
     if (w !== lastWait) {
       lastWait = w;
-      $('waitCount').textContent = S.wait ? ' ' + step : '';                      // the step count lives inside the Wait button
-      $('wait').title = 'Wait for me (W): plays the song and stops at each step until you play its notes. Click again to leave wait mode' + (S.wait ? ' · ' + S.wrong + ' wrong notes' : '');
+      $('wait').title = 'Wait for me (W): plays the song and stops at each step until you play its notes. Click again to leave wait mode' + (S.wait ? ' · step ' + step + ' · ' + S.wrong + ' wrong notes' : '');
     }
   }
 

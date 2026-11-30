@@ -190,7 +190,6 @@ main.rail { grid-template-columns: minmax(0, 1fr) 40px; }
 .speedgroup { display: inline-flex; align-items: center; gap: var(--gap); flex: none; }
 @container stage (max-width: 1240px) {   /* below this the labelled buttons no longer share one row with the view icons and the time */
   .transport .lbl { display: none; }
-  .transport #wait { min-width: 88px; }
   .transport button { padding: 0 8px; }
   .transport .sep { margin: 0 2px; }
 }
@@ -252,13 +251,11 @@ footer a { color: var(--accent); }
   .timeline-wrap { height: 44px; }
   .sheetinfo { display: none; }
 }
-.wc { font-variant-numeric: tabular-nums; }
 @media (max-width: 860px), (max-height: 520px) {
   :root { --ctl-h: 30px; --ctl-px: 8px; --pad-x: 10px; --gap: 6px; }
   .transport button { padding: 0 8px; }
 }
 /* one control bar: play buttons, wait, speed, then the view icons and the time pushed to the right end; wraps to a second row only when it must */
-#wait { min-width: 150px; font-weight: 600; }   /* room for "Wait for me 999/999": the step counter never resizes the button */
 .seg { margin-left: auto; }
 .seg button { width: var(--ctl-h); padding: 0; }
 .seg svg { display: block; margin: 0 auto; }
