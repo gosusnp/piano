@@ -75,14 +75,21 @@
     if (S.t >= s.duration - 0.01) S.t = 0;
     S.playing = true; S.lastPerf = performance.now();
     resync();
-    $('play').innerHTML = '⏸<span class="lbl-sm"> Pause</span>';
+    syncTransport();
   }
   function pause() {
     if (!S.playing) return;
     S.playing = false; synth.stopAll();
-    $('play').innerHTML = '▶<span class="lbl-sm"> Play</span>';
+    syncTransport();
   }
   const toggle = () => (S.playing ? pause() : play());
+  // Play and Wait are exclusive modes of the same transport: each starts the song in its mode. Pressing Play while playing pauses; pressing Wait while in wait mode leaves it, stopped.
+  function syncTransport() {
+    $('play').innerHTML = S.playing && !S.wait ? '⏸<span class="lbl-sm"> Pause</span>' : '▶<span class="lbl-sm"> Play</span>';
+    $('wait').classList.toggle('on', S.wait);
+  }
+  const pressPlay = () => { if (S.playing && !S.wait) return pause(); if (S.wait) setWait(false); play(); };
+  const pressWait = () => { if (S.wait) { pause(); setWait(false); } else { setWait(true); play(); } };   // on: start in wait mode · off: back to plain Play, stopped
 
   function setSpeed(v) {
     S.speed = Math.min(2, Math.max(0.25, Math.round(v * 20) / 20));
@@ -167,7 +174,7 @@
     S.lastPerf = performance.now();
   }
   function setWait(on) {
-    S.wait = on; $('wait').classList.toggle('on', on); S.done = 0; S.wrong = 0;
+    S.wait = on; syncTransport(); S.done = 0; S.wrong = 0;
     if (S.song) { syncStep(); resync(); }
     if (on && !midiReady) toast('Wait mode: connect a MIDI controller (🎹) or click the on-screen keys.');
   }
@@ -704,7 +711,7 @@
     if (w !== lastWait) {
       lastWait = w;
       $('waitCount').textContent = S.wait ? ' ' + step : '';                      // the step count lives inside the Wait button
-      $('wait').title = 'Wait for me (W): the clock only advances as you play the notes' + (S.wait ? ' · ' + S.wrong + ' wrong notes' : '');
+      $('wait').title = 'Wait for me (W): plays the song and stops at each step until you play its notes. Click again to leave wait mode' + (S.wait ? ' · ' + S.wrong + ' wrong notes' : '');
     }
   }
 
@@ -913,7 +920,7 @@
     $('openDemo').onclick = () => load(Demo.buildDemoMidi().buffer, 'Demo — Ode to Joy');
     $('openLocal').onclick = () => $('file').click();
   }
-  $('play').onclick = toggle;
+  $('play').onclick = pressPlay;
   $('allTracks').onclick = () => { if (S.song) showAllTracks(); };
   $('toStart').onclick = () => { seek(0); S.wrong = 0; S.done = 0; };
   $('prevB').onclick = () => stepBeat(-1); $('nextB').onclick = () => stepBeat(1);
@@ -933,7 +940,7 @@
   function showSound() { const b = $('snd'); b.innerHTML = S.sound ? SPK_ON : SPK_OFF; $('vol').disabled = !S.sound; b.classList.toggle('muted', !S.sound); b.title = (S.sound ? 'Mute' : 'Unmute') + ' (M)'; b.setAttribute('aria-label', b.title); }
   $('snd').onclick = toggleSound;
   $('tol').value = String(S.tol); $('tol').onchange = (e) => { S.tol = +e.target.value; saveKb(); };
-  $('wait').onclick = () => setWait(!S.wait);
+  $('wait').onclick = pressWait;
   $('midibtn').onclick = connectMidi;
   $('flash').onclick = () => { S.flashOnly = !S.flashOnly; $('flash').classList.toggle('on', S.flashOnly); saveKb(); };
   $('lights').onclick = () => { S.lights = !S.lights; $('lights').classList.toggle('on', S.lights); if (!S.lights) lightsOff(); layout(); };
@@ -970,7 +977,7 @@
       case 'f': case 'F': toggleFs(); break;
       case 'Escape': $('topbar').classList.remove('more-open'); $('moreBtn').setAttribute('aria-expanded', 'false'); if (S.drawer) { S.drawer = false; applyPanels(false); } else h = false; break;
       case 'v': case 'V': { const o = ['water', 'split', 'sheet']; if (Sheet.ok) setView(o[(o.indexOf(S.viewMode) + 1) % 3]); break; }
-      case 'w': case 'W': setWait(!S.wait); break;
+      case 'w': case 'W': pressWait(); break;
       default: h = false;
     }
     if (h) e.preventDefault();
