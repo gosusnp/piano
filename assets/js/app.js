@@ -3,7 +3,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const COLORS = Theme.tracks, OK = Theme.ok, BAD = Theme.bad, WARN = Theme.warn;
-  const SPK_ON = Icons.svg('spk-on'), SPK_OFF = Icons.svg('spk-off'), EYE = Icons.svg('eye'), EYE_OFF = Icons.svg('eye-off');
+  const SPK_ON = Icons.html('spk-on'), SPK_OFF = Icons.html('spk-off'), EYE = Icons.html('eye'), EYE_OFF = Icons.html('eye-off');
   const BLACK = [1, 3, 6, 8, 10];
   const isBlack = (m) => BLACK.includes(m % 12);
   const lb = (arr, v, get) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (get(arr[m]) < v) lo = m + 1; else hi = m; } return lo; };
